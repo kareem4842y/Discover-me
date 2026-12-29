@@ -1410,22 +1410,97 @@ function loadPrefs() {
   applyPrefs();
 }
 function savePrefs() { try { localStorage.setItem(KEY_PREFS, JSON.stringify(prefs)); } catch (e) {} }
+/* ==================== INDEXEDDB (GROSSER SPEICHER FÜR FOTOS) ==================== */
+var IDB_NAME = "discover_me_db";
+var IDB_STORE = "kv";
+var _idbPromise = null;
+
+function openIDB() {
+  if (_idbPromise) return _idbPromise;
+  _idbPromise = new Promise(function(resolve, reject) {
+    if (!window.indexedDB) { reject(new Error("Kein IndexedDB")); return; }
+    var req = window.indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = function(ev) {
+      var db = ev.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = function(ev) { resolve(ev.target.result); };
+    req.onerror = function() { reject(req.error || new Error("IDB open failed")); };
+  });
+  return _idbPromise;
+}
+
+function idbGet(key) {
+  return openIDB().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(IDB_STORE, "readonly");
+      var req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = function() { resolve(req.result); };
+      req.onerror = function() { reject(req.error); };
+    });
+  });
+}
+
+function idbSet(key, val) {
+  return openIDB().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(val, key);
+      tx.oncomplete = function() { resolve(true); };
+      tx.onerror = function() { reject(tx.error); };
+    });
+  });
+}
+
+function applyLoadedData(p) {
+  if (!p) return;
+  data.categories = Array.isArray(p.categories) && p.categories.length ? p.categories : DEFAULT_CATEGORIES.slice();
+  data.trips = Array.isArray(p.trips) ? p.trips : [];
+  data.bucket = Array.isArray(p.bucket) ? p.bucket : [];
+}
+
 function loadData() {
+  var lsData = null;
   try {
     var r = localStorage.getItem(KEY_USER);
-    if (r) {
-      var p = JSON.parse(r);
-      data.categories = Array.isArray(p.categories) && p.categories.length ? p.categories : DEFAULT_CATEGORIES.slice();
-      data.trips = Array.isArray(p.trips) ? p.trips : [];
-      data.bucket = Array.isArray(p.bucket) ? p.bucket : [];
-      return;
-    }
+    if (r) lsData = JSON.parse(r);
   } catch (e) {}
-  data = { categories: DEFAULT_CATEGORIES.slice(), trips: [], bucket: [] };
-  saveData();
+
+  if (lsData) {
+    applyLoadedData(lsData);
+  } else {
+    data = { categories: DEFAULT_CATEGORIES.slice(), trips: [], bucket: [] };
+  }
+
+  // Danach aus IndexedDB laden (enthält alle hochgeladenen Fotos ohne 5-MB-Limit)
+  idbGet(KEY_USER).then(function(idbData) {
+    if (idbData && (Array.isArray(idbData.trips) || Array.isArray(idbData.categories))) {
+      applyLoadedData(idbData);
+      renderAllUI();
+    } else if (lsData) {
+      idbSet(KEY_USER, data).catch(function() {});
+    } else {
+      saveData();
+    }
+  }).catch(function() {});
 }
+
 function saveData() {
-  try { localStorage.setItem(KEY_USER, JSON.stringify(data)); } catch (e) { toast("Speicher voll – bitte kleinere Fotos nutzen."); }
+  var snapshot = {
+    categories: data.categories,
+    trips: data.trips,
+    bucket: data.bucket
+  };
+  // 1. Hauptspeicher: IndexedDB (unterstützt hunderte MB für Fotos)
+  idbSet(KEY_USER, snapshot).catch(function() {
+    toast("Fehler beim Speichern in der App-Datenbank.");
+  });
+  // 2. Kleiner Fallback in localStorage (stille Ignorierung, falls Fotos zu groß für 5 MB sind)
+  try {
+    localStorage.setItem(KEY_USER, JSON.stringify(snapshot));
+  } catch (e) {
+    // Normal bei vielen Fotos – IndexedDB hat alles sicher gespeichert
+  }
 }
 
 function applyPrefs() {
@@ -2192,23 +2267,63 @@ function openTripModal(pre) {
   document.getElementById("trip-modal").classList.add("open");
 }
 
+var _photosPending = 0;
+
+function updateSaveBtnState() {
+  var btn = document.querySelector('#trip-modal button[type="submit"]');
+  if (!btn) return;
+  if (_photosPending > 0) {
+    btn.disabled = true;
+    btn.textContent = "Bilder laden… (" + _photosPending + ")";
+  } else {
+    btn.disabled = false;
+    btn.textContent = "Speichern";
+  }
+}
+
 function handlePhotos(e) {
-  Array.prototype.slice.call(e.target.files || []).forEach(function(file) {
+  var files = Array.prototype.slice.call(e.target.files || []);
+  if (!files.length) return;
+  _photosPending += files.length;
+  updateSaveBtnState();
+
+  function doneOne() {
+    _photosPending = Math.max(0, _photosPending - 1);
+    updateSaveBtnState();
+    renderPhotoPreviews();
+  }
+
+  files.forEach(function(file) {
     var r = new FileReader();
+    r.onerror = function() {
+      toast("Bild konnte nicht gelesen werden.");
+      doneOne();
+    };
     r.onload = function(ev) {
       var img = new Image();
+      img.onerror = function() {
+        toast("Bildformat wird nicht unterstützt.");
+        doneOne();
+      };
       img.onload = function() {
-        var max = 760, w = img.width, h = img.height;
-        if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
-        var c = document.createElement("canvas"); c.width = w; c.height = h;
-        c.getContext("2d").drawImage(img, 0, 0, w, h);
-        tempPhotos.push({ src: c.toDataURL("image/jpeg", 0.72), caption: "" });
-        renderPhotoPreviews();
+        try {
+          var max = 900, w = img.width, h = img.height;
+          if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
+          var c = document.createElement("canvas"); c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          tempPhotos.push({ src: c.toDataURL("image/jpeg", 0.78), caption: "" });
+        } catch (err) {
+          toast("Bild konnte nicht komprimiert werden.");
+        }
+        doneOne();
       };
       img.src = ev.target.result;
     };
     r.readAsDataURL(file);
   });
+
+  // Reset input, damit dasselbe Bild bei Bedarf erneut gewählt werden kann
+  e.target.value = "";
 }
 
 function renderPhotoPreviews() {
@@ -2221,6 +2336,10 @@ function renderPhotoPreviews() {
 
 function saveTrip(e) {
   e.preventDefault();
+  if (_photosPending > 0) {
+    toast("Bitte kurz warten, Bilder werden noch geladen…");
+    return;
+  }
   var id = document.getElementById("f-id").value;
   var journal = {};
   document.querySelectorAll("#f-journal input[data-qi]").forEach(function(inp) { if (inp.value.trim()) journal[inp.getAttribute("data-qi")] = inp.value.trim(); });
@@ -2240,7 +2359,7 @@ function saveTrip(e) {
     stay: document.getElementById("f-stay").value.trim(),
     budget: document.getElementById("f-budget").value.trim(),
     notes: document.getElementById("f-notes").value.trim(),
-    photos: tempPhotos,
+    photos: tempPhotos.map(function(p) { return { src: p.src, caption: p.caption || '' }; }),
     journal: journal
   };
   if (id) {
