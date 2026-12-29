@@ -631,7 +631,7 @@
       <div class="field form-full"><label>Beschreibung / Notizen</label><textarea id="f-notes" class="textarea" rows="2"></textarea></div>
       <div class="field form-full">
         <label>Fotos hochladen (mit Bildunterschrift)</label>
-        <input id="f-photos" type="file" accept="image/*" multiple onchange="handlePhotos(event)" class="input">
+        <input id="f-photos" type="file" accept="image/*,.heic,.heif,.heics,.heifs,.avif,.webp,.bmp,.tif,.tiff,.dng,.raw" multiple onchange="handlePhotos(event)" class="input">
         <div id="f-photos-preview" class="photo-grid"></div>
       </div>
       <div class="field form-full">
@@ -2281,6 +2281,59 @@ function updateSaveBtnState() {
   }
 }
 
+function ensureHeic2Any() {
+  if (window.heic2any) return Promise.resolve();
+  return loadScriptWithFallback([
+    "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"
+  ]);
+}
+
+function isHeicFile(file) {
+  var name = (file.name || "").toLowerCase();
+  var type = (file.type || "").toLowerCase();
+  return type.indexOf("heic") >= 0 || type.indexOf("heif") >= 0 ||
+    name.endsWith(".heic") || name.endsWith(".heif") || name.endsWith(".heics") || name.endsWith(".heifs");
+}
+
+function fileToDataUrl(blob) {
+  return new Promise(function(resolve, reject) {
+    var r = new FileReader();
+    r.onload = function(ev) { resolve(ev.target.result); };
+    r.onerror = function() { reject(new Error("Lesefehler")); };
+    r.readAsDataURL(blob);
+  });
+}
+
+function compressBlobToJpegDataUrl(blob) {
+  if (window.createImageBitmap) {
+    return createImageBitmap(blob).then(function(bmp) {
+      var max = 900, w = bmp.width, h = bmp.height;
+      if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
+      var c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+      if (bmp.close) bmp.close();
+      return c.toDataURL("image/jpeg", 0.78);
+    });
+  }
+  return fileToDataUrl(blob).then(function(dataUrl) {
+    return new Promise(function(resolve, reject) {
+      var img = new Image();
+      img.onload = function() {
+        var max = 900, w = img.width, h = img.height;
+        if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
+        var c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", 0.78));
+      };
+      img.onerror = function() { reject(new Error("Decode fehlgeschlagen")); };
+      img.src = dataUrl;
+    });
+  });
+}
+
 function handlePhotos(e) {
   var files = Array.prototype.slice.call(e.target.files || []);
   if (!files.length) return;
@@ -2294,35 +2347,30 @@ function handlePhotos(e) {
   }
 
   files.forEach(function(file) {
-    var r = new FileReader();
-    r.onerror = function() {
-      toast("Bild konnte nicht gelesen werden.");
-      doneOne();
-    };
-    r.onload = function(ev) {
-      var img = new Image();
-      img.onerror = function() {
-        toast("Bildformat wird nicht unterstützt.");
-        doneOne();
-      };
-      img.onload = function() {
-        try {
-          var max = 900, w = img.width, h = img.height;
-          if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
-          var c = document.createElement("canvas"); c.width = w; c.height = h;
-          c.getContext("2d").drawImage(img, 0, 0, w, h);
-          tempPhotos.push({ src: c.toDataURL("image/jpeg", 0.78), caption: "" });
-        } catch (err) {
-          toast("Bild konnte nicht komprimiert werden.");
-        }
-        doneOne();
-      };
-      img.src = ev.target.result;
-    };
-    r.readAsDataURL(file);
+    var prepare = Promise.resolve(file);
+    if (isHeicFile(file)) {
+      toast("HEIC-Foto wird umgewandelt…");
+      prepare = ensureHeic2Any()
+        .then(function() { return window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.8 }); })
+        .then(function(res) { return Array.isArray(res) ? res[0] : res; })
+        .catch(function() { return file; });
+    }
+
+    prepare
+      .then(function(blob) {
+        return compressBlobToJpegDataUrl(blob).catch(function() {
+          return fileToDataUrl(file);
+        });
+      })
+      .then(function(src) {
+        tempPhotos.push({ src: src, caption: "" });
+      })
+      .catch(function() {
+        toast("Datei konnte nicht gelesen werden: " + (file.name || "unbekannt"));
+      })
+      .then(doneOne);
   });
 
-  // Reset input, damit dasselbe Bild bei Bedarf erneut gewählt werden kann
   e.target.value = "";
 }
 
