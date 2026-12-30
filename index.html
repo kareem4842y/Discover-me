@@ -736,6 +736,44 @@
     background: #f2d29b !important; color: #2c2520 !important;
   }
 
+
+  /* ==================== HEUTE VOR ... JAHREN ==================== */
+  .on-this-day {
+    display: none; margin-bottom: 12px; padding: 12px 14px;
+    border-radius: 16px; border: 1.5px solid var(--accent);
+    background: linear-gradient(135deg, var(--surface), var(--bg-alt));
+    box-shadow: 0 6px 20px rgba(194,109,79,0.12);
+    align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    animation: dmFadeUp 0.35s ease both;
+  }
+  .on-this-day.show { display: flex; }
+  .otd-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .otd-thumb { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--bg-alt); display: flex; align-items: center; justify-content: center; font-size: 24px; }
+
+  /* ==================== STATISTIKEN ==================== */
+  .stat-sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-top: 10px; }
+  .stat-mini { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+  .stat-mini-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .stat-mini-val { font-family: var(--font-serif); font-size: 20px; margin-top: 3px; line-height: 1.2; }
+  .year-bars { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+  .year-bar-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+  .year-bar-lbl { width: 42px; font-weight: 700; color: var(--muted); }
+  .year-bar-track { flex: 1; height: 10px; background: var(--bg-alt); border-radius: 999px; overflow: hidden; }
+  .year-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 999px; transition: width 0.35s ease; }
+  .year-bar-cnt { width: 26px; text-align: right; font-weight: 700; }
+
+  /* ==================== PACKLISTE & KOSTENSPLIT ==================== */
+  .trip-tool-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .pack-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; background: var(--bg-alt); border-radius: 10px; margin-bottom: 6px; font-size: 13px; }
+  .pack-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
+  .pack-item.done span { text-decoration: line-through; opacity: 0.55; }
+  .exp-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--bg-alt); border-radius: 10px; margin-bottom: 6px; font-size: 13px; }
+  .exp-summary { background: rgba(93,138,104,0.12); border: 1px solid rgba(93,138,104,0.35); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; margin-top: 8px; }
+
+  /* ==================== POSTKARTEN-GENERATOR ==================== */
+  .pc-preview-wrap { display: flex; justify-content: center; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin: 12px 0; }
+  #pc-canvas { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.18); }
+
 </style>
 </head>
 <body>
@@ -795,6 +833,7 @@
     <!-- TAB 1: KARTE & GLOBUS -->
     <section id="view-map" class="view active">
       <div class="container">
+        <div id="on-this-day-banner" class="on-this-day"></div>
         <div id="map-cat-bar" class="cat-bar"></div>
 
         <div id="map-stage" class="map-stage">
@@ -808,6 +847,7 @@
             <div class="map-top-right">
               <button id="btn-hd" class="map-chip" onclick="loadWorldTopology('50m')">HD 50m</button>
               <button id="btn-photo-shuffle" class="map-chip" onclick="shuffleMapPhotos()" title="Fotos auf der Karte neu durchmischen">🔀</button>
+              <button id="btn-arcs" class="map-chip active" onclick="toggleArcs()" title="Reiserouten-Bögen anzeigen">✈ Routen</button>
               <button id="btn-photo" class="map-chip active" onclick="togglePhotoMode()">📷 Fotomode</button>
             </div>
           </div>
@@ -900,6 +940,17 @@
           <div class="kpi-box"><div class="kpi-label">Städte</div><div class="kpi-val" id="p-cities">0</div></div>
           <div class="kpi-box"><div class="kpi-label">Reisen</div><div class="kpi-val" id="p-trips">0</div></div>
           <div class="kpi-box"><div class="kpi-label">Fotos</div><div class="kpi-val" id="p-photos">0</div></div>
+        </div>
+
+        <div class="panel">
+          <h3 class="serif" style="font-size:20px;">Reise-Statistiken</h3>
+          <p style="font-size:12.5px;color:var(--muted);">Berechnet aus den Koordinaten & Daten deiner eingetragenen Reisen.</p>
+          <div class="stat-sub-grid">
+            <div class="stat-mini"><div class="stat-mini-label">Zurückgelegte Distanz</div><div class="stat-mini-val" id="s-dist">0 km</div><div style="font-size:11px;color:var(--muted);margin-top:2px;" id="s-earth">0 % um die Erde</div></div>
+            <div class="stat-mini"><div class="stat-mini-label">Weitestes Ziel</div><div class="stat-mini-val" id="s-far">–</div><div style="font-size:11px;color:var(--muted);margin-top:2px;" id="s-far-km"></div></div>
+            <div class="stat-mini"><div class="stat-mini-label">Lieblings-Kategorie</div><div class="stat-mini-val" id="s-cat">–</div><div style="font-size:11px;color:var(--muted);margin-top:2px;" id="s-cat-cnt"></div></div>
+          </div>
+          <div id="s-year-bars" class="year-bars"></div>
         </div>
 
         <div class="panel">
@@ -1084,6 +1135,41 @@
       <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;flex:1;" onclick="wrappedNav(-1)">←</button>
       <button class="btn" style="background:rgba(255,255,255,0.28);color:#fff;flex:1;" onclick="downloadWrappedCard()">⬇ PNG</button>
       <button class="btn" style="background:#f2d29b;color:#2c2520;flex:1;" onclick="wrappedNav(1)">→</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: POSTKARTEN-GENERATOR -->
+<div id="postcard-modal" class="modal-bg">
+  <div class="modal" style="max-width:540px;">
+    <div class="modal-head">
+      <div><h3>Postkarten-Generator</h3><p style="font-size:12px;color:var(--muted);">Erstelle eine schicke Karte als PNG zum Teilen.</p></div>
+      <button class="close-btn" onclick="closeModal('postcard-modal')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Stil</label>
+        <select id="pc-style" class="select" onchange="drawPostcard()">
+          <option value="polaroid">Polaroid (Creme)</option>
+          <option value="vintage">Vintage Postkarte</option>
+          <option value="dark">Editorial Dunkel</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Foto auswählen</label>
+        <select id="pc-photo-idx" class="select" onchange="drawPostcard()"></select>
+      </div>
+      <div class="field form-full">
+        <label>Grußtext / Notiz</label>
+        <input id="pc-note" class="input" placeholder="Grüße aus…" oninput="drawPostcard()">
+      </div>
+    </div>
+    <div class="pc-preview-wrap">
+      <canvas id="pc-canvas" width="900" height="1080"></canvas>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn btn-soft" onclick="closeModal('postcard-modal')">Schließen</button>
+      <button class="btn btn-primary" onclick="downloadPostcard()">⬇ Als PNG speichern</button>
     </div>
   </div>
 </div>
@@ -1767,7 +1853,7 @@ var OFFLINE_PLACES = [
 ];
 
 /* ==================== STATE ==================== */
-var prefs = { theme: "cream", proj: "globe", photoMode: true };
+var prefs = { theme: "cream", proj: "globe", photoMode: true, showArcs: true };
 var data = { categories: [], trips: [], bucket: [] };
 var activeCategory = "all";
 var tempPhotos = [];
@@ -1922,6 +2008,7 @@ function applyPrefs() {
   document.getElementById("btn-globe").classList.toggle("active", prefs.proj === "globe");
   document.getElementById("btn-flat").classList.toggle("active", prefs.proj === "flat");
   document.getElementById("btn-photo").classList.toggle("active", !!prefs.photoMode);
+  var ba = document.getElementById("btn-arcs"); if (ba) ba.classList.toggle("active", prefs.showArcs !== false);
   var badge = document.getElementById("sync-badge");
   if (badge) badge.textContent = navigator.onLine ? "Lokal · Online" : "Offline gespeichert";
   renderThemes();
@@ -2285,6 +2372,42 @@ function drawWorld() {
   }
   ctx.restore();
 
+  // Flug- & Reiserouten-Bögen (chronologisch zwischen aufeinanderfolgenden Reisen)
+  if (prefs.showArcs !== false && filtered.length >= 2) {
+    var sortedArcs = filtered.slice().sort(function(a, b) {
+      return (a.startDate || "").localeCompare(b.startDate || "");
+    });
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = Math.max(1.1, Math.min(2.2, 1.5));
+    ctx.strokeStyle = getCss("--accent") || "#c26d4f";
+    ctx.globalAlpha = 0.72;
+    for (var ai = 0; ai < sortedArcs.length - 1; ai++) {
+      var ta = sortedArcs[ai], tb = sortedArcs[ai + 1];
+      if (!ta || !tb) continue;
+      if (isNaN(Number(ta.lat)) || isNaN(Number(ta.lng)) || isNaN(Number(tb.lat)) || isNaN(Number(tb.lng))) continue;
+      if (ta.lat === tb.lat && ta.lng === tb.lng) continue;
+      if (pathGen) {
+        ctx.beginPath();
+        pathGen({
+          type: "LineString",
+          coordinates: [[Number(ta.lng), Number(ta.lat)], [Number(tb.lng), Number(tb.lat)]]
+        });
+        ctx.stroke();
+      } else {
+        var pa = projectRaw(Number(ta.lng), Number(ta.lat), proj);
+        var pb = projectRaw(Number(tb.lng), Number(tb.lat), proj);
+        if (pa && pb) {
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.quadraticCurveTo((pa.x + pb.x) / 2, (pa.y + pb.y) / 2 - Math.min(40, Math.hypot(pb.x - pa.x, pb.y - pa.y) * 0.2), pb.x, pb.y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   // Trip Pins & Fotomode (42px collision detection)
   var placedPhotos = [];
   var showPhotos = prefs.photoMode && cam.zoom >= 1.8;
@@ -2369,6 +2492,7 @@ function shuffleMapPhotos() {
   toast(changed ? "Fotomodus-Bilder neu durchgemischt! 🔀" : "Bilder auf der Karte aktualisiert");
 }
 function togglePhotoMode() { prefs.photoMode = !prefs.photoMode; savePrefs(); applyPrefs(); drawWorld(); }
+function toggleArcs() { prefs.showArcs = (prefs.showArcs === false) ? true : false; savePrefs(); applyPrefs(); drawWorld(); toast(prefs.showArcs ? "Reiserouten-Bögen eingeblendet" : "Reiserouten-Bögen ausgeblendet"); }
 function zoomStep(f) { cam.zoom = Math.max(1, Math.min(28, cam.zoom * f)); drawWorld(); }
 function resetCamera() { cam.rotLon = 12; cam.rotLat = 38; cam.zoom = 1; cam.panX = 0; cam.panY = 0; drawWorld(); }
 
@@ -2921,7 +3045,9 @@ function saveTrip(e) {
     budget: document.getElementById("f-budget").value.trim(),
     notes: document.getElementById("f-notes").value.trim(),
     photos: tempPhotos.map(function(p) { return { src: p.src, caption: p.caption || '' }; }),
-    journal: journal
+    journal: journal,
+    packing: (id && data.trips.find(function(x) { return x.id === id; }) && data.trips.find(function(x) { return x.id === id; }).packing) || [],
+    expenses: (id && data.trips.find(function(x) { return x.id === id; }) && data.trips.find(function(x) { return x.id === id; }).expenses) || []
   };
   var isNewTrip = !id;
   var prevUnlockedIds = getUnlockedBadges().map(function(b) { return b.id; });
@@ -2954,10 +3080,10 @@ function openDetail(id) {
     '<h3>' + esc(t.title || t.city) + '</h3><div class="trip-meta">' + getFlagByName(t.country) + ' ' + esc(t.city) + ', ' + esc(t.country) + ' · ' + fmtRange(t.startDate, t.endDate) + '</div></div>' +
     '<button class="close-btn" onclick="closeModal(\'detail-modal\')">×</button></div>' +
     (t.notes ? '<p style="font-size:14px;line-height:1.5;margin-bottom:8px;">' + esc(t.notes) + '</p>' : '') +
-    photosHtml + qaHtml +
+    photosHtml + qaHtml + renderTripPackingHtml(t) + renderTripExpensesHtml(t) +
     '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">' +
     '<button class="btn btn-danger btn-sm" onclick="deleteTrip(\'' + t.id + '\')">Löschen</button>' +
-    '<div style="display:flex;gap:8px;"><button class="btn btn-sage btn-sm" onclick="closeModal(\'detail-modal\');openSlideshow(\'' + t.id + '\')">▶ Slideshow</button><button class="btn btn-soft btn-sm" onclick="closeModal(\'detail-modal\');focusTrip(\'' + t.id + '\')">Auf Karte</button>' +
+    '<div style="display:flex;gap:8px;"><button class="btn btn-soft btn-sm" onclick="openPostcard(\'' + t.id + '\')">💌 Postkarte</button><button class="btn btn-sage btn-sm" onclick="closeModal(\'detail-modal\');openSlideshow(\'' + t.id + '\')">▶ Slideshow</button><button class="btn btn-soft btn-sm" onclick="closeModal(\'detail-modal\');focusTrip(\'' + t.id + '\')">Auf Karte</button>' +
     '<button class="btn btn-primary btn-sm" onclick="editTrip(\'' + t.id + '\')">Bearbeiten</button></div></div>';
   document.getElementById("detail-modal").classList.add("open");
 }
@@ -3123,6 +3249,7 @@ function renderProfile() {
     ? countries.map(function(c) { return '<div class="stamp"><div style="font-size:24px;">' + getFlagByName(c) + '</div><div style="font-size:11.5px;font-weight:700;margin-top:4px;">' + esc(c) + '</div></div>'; }).join("")
     : '<p style="font-size:13px;color:var(--muted);grid-column:1/-1;">Noch keine Länderstempel gesammelt.</p>';
   renderBadges();
+  renderTripStats();
 
   var pill = document.getElementById("online-pill");
   pill.textContent = navigator.onLine ? "● Online" : "○ Offline";
@@ -3408,10 +3535,300 @@ function importBackup(e) {
   r.readAsText(file);
 }
 
+
+/* ==================== HEUTE VOR ... JAHREN ==================== */
+var _otdDismissed = false;
+function renderOnThisDay() {
+  var el = document.getElementById("on-this-day-banner");
+  if (!el || _otdDismissed) { if (el) el.classList.remove("show"); return; }
+  var now = new Date();
+  var mmdd = String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+  var curYear = now.getFullYear();
+  var hits = data.trips.filter(function(t) {
+    if (!t.startDate || t.startDate.length < 10) return false;
+    var y = Number(t.startDate.slice(0, 4));
+    return y < curYear && t.startDate.slice(5, 10) === mmdd;
+  }).sort(function(a, b) { return (b.startDate || "").localeCompare(a.startDate || ""); });
+
+  if (!hits.length) { el.classList.remove("show"); return; }
+  var t = hits[0];
+  var yrs = curYear - Number(t.startDate.slice(0, 4));
+  var cover = t.photos && t.photos[0] ? t.photos[0].src : null;
+  el.innerHTML =
+    '<div class="otd-left">' +
+      (cover ? '<img src="' + cover + '" class="otd-thumb">' : '<div class="otd-thumb">' + getFlagByName(t.country) + '</div>') +
+      '<div><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--accent);">Heute vor ' + yrs + (yrs === 1 ? ' Jahr' : ' Jahren') + '</div>' +
+      '<div class="serif" style="font-size:17px;">' + esc(t.title || t.city) + '</div>' +
+      '<div style="font-size:12px;color:var(--muted);">' + esc(t.city) + ', ' + esc(t.country) + ' · ' + fmtDate(t.startDate) + '</div></div>' +
+    '</div>' +
+    '<div style="display:flex;gap:6px;align-items:center;">' +
+      '<button class="btn btn-primary btn-sm" onclick="openDetail(\'' + t.id + '\')">Erinnerung ansehen</button>' +
+      '<button class="close-btn" onclick="_otdDismissed=true;renderOnThisDay()" title="Ausblenden">×</button>' +
+    '</div>';
+  el.classList.add("show");
+}
+
+/* ==================== STATISTIKEN (HAVERSINE & JAHRESBALKEN) ==================== */
+function haversineKm(lat1, lon1, lat2, lon2) {
+  var R = 6371;
+  var dLat = (lat2 - lat1) * Math.PI / 180;
+  var dLon = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function renderTripStats() {
+  var dEl = document.getElementById("s-dist");
+  if (!dEl) return;
+  var sorted = data.trips.slice().filter(function(t) { return !isNaN(Number(t.lat)) && !isNaN(Number(t.lng)); })
+    .sort(function(a, b) { return (a.startDate || "").localeCompare(b.startDate || ""); });
+
+  var totalKm = 0;
+  for (var i = 0; i < sorted.length - 1; i++) {
+    totalKm += haversineKm(Number(sorted[i].lat), Number(sorted[i].lng), Number(sorted[i + 1].lat), Number(sorted[i + 1].lng));
+  }
+  totalKm = Math.round(totalKm);
+  dEl.textContent = totalKm.toLocaleString("de-DE") + " km";
+  document.getElementById("s-earth").textContent = Math.round((totalKm / 40075) * 100) + " % um die Erde (40.075 km)";
+
+  var baseLat = sorted.length ? Number(sorted[0].lat) : 48.1351;
+  var baseLng = sorted.length ? Number(sorted[0].lng) : 11.5820;
+  var farTrip = null, farKm = 0;
+  sorted.forEach(function(t) {
+    var d = haversineKm(baseLat, baseLng, Number(t.lat), Number(t.lng));
+    if (d > farKm) { farKm = d; farTrip = t; }
+  });
+  document.getElementById("s-far").textContent = farTrip ? (getFlagByName(farTrip.country) + " " + farTrip.city) : "–";
+  document.getElementById("s-far-km").textContent = farTrip ? (Math.round(farKm).toLocaleString("de-DE") + " km entfernt") : "";
+
+  var catCounts = {};
+  data.trips.forEach(function(t) { catCounts[t.category] = (catCounts[t.category] || 0) + 1; });
+  var topCatId = Object.keys(catCounts).sort(function(a, b) { return catCounts[b] - catCounts[a]; })[0];
+  var topCat = data.categories.find(function(c) { return c.id === topCatId; });
+  document.getElementById("s-cat").textContent = topCat ? topCat.name : "–";
+  document.getElementById("s-cat-cnt").textContent = topCat ? (catCounts[topCatId] + " Reisen") : "";
+
+  var yCounts = {};
+  data.trips.forEach(function(t) {
+    if (t.startDate && t.startDate.length >= 4) {
+      var y = t.startDate.slice(0, 4);
+      yCounts[y] = (yCounts[y] || 0) + 1;
+    }
+  });
+  var years = Object.keys(yCounts).sort().reverse();
+  var maxY = years.reduce(function(m, y) { return Math.max(m, yCounts[y]); }, 1);
+  var barsEl = document.getElementById("s-year-bars");
+  if (barsEl) {
+    barsEl.innerHTML = years.length
+      ? '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:4px;">Reisen pro Jahr</div>' +
+        years.map(function(y) {
+          var pct = Math.round((yCounts[y] / maxY) * 100);
+          return '<div class="year-bar-row"><span class="year-bar-lbl">' + y + '</span><div class="year-bar-track"><div class="year-bar-fill" style="width:' + pct + '%"></div></div><span class="year-bar-cnt">' + yCounts[y] + '</span></div>';
+        }).join("")
+      : "";
+  }
+}
+
+/* ==================== PACKLISTE & KOSTENSPLIT PRO REISE ==================== */
+function renderTripPackingHtml(t) {
+  var list = Array.isArray(t.packing) ? t.packing : [];
+  var done = list.filter(function(i) { return i.done; }).length;
+  var itemsHtml = list.map(function(item, i) {
+    return '<div class="pack-item ' + (item.done ? 'done' : '') + '">' +
+      '<label><input type="checkbox" ' + (item.done ? 'checked' : '') + ' onchange="togglePackItem(\'' + t.id + '\',' + i + ')"><span>' + esc(item.text) + '</span></label>' +
+      '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;font-size:11px;" onclick="delPackItem(\'' + t.id + '\',' + i + ')">×</button></div>';
+  }).join("");
+  return '<div class="trip-tool-section">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+      '<h4 class="serif">🎒 Packliste</h4><span class="pill">' + done + ' / ' + list.length + '</span>' +
+    '</div>' +
+    itemsHtml +
+    '<form onsubmit="addPackItem(event,\'' + t.id + '\')" style="display:flex;gap:6px;margin-top:6px;">' +
+      '<input id="pack-inp-' + t.id + '" class="input" style="flex:1;padding:7px 10px;font-size:12.5px;" placeholder="z. B. Reisepass, Ladegerät…">' +
+      '<button type="submit" class="btn btn-soft btn-sm">＋</button>' +
+    '</form></div>';
+}
+
+function addPackItem(e, tripId) {
+  e.preventDefault();
+  var t = data.trips.find(function(x) { return x.id === tripId; });
+  var inp = document.getElementById("pack-inp-" + tripId);
+  if (!t || !inp || !inp.value.trim()) return;
+  if (!Array.isArray(t.packing)) t.packing = [];
+  t.packing.push({ text: inp.value.trim(), done: false });
+  saveData(); openDetail(tripId);
+}
+function togglePackItem(tripId, idx) {
+  var t = data.trips.find(function(x) { return x.id === tripId; });
+  if (!t || !t.packing || !t.packing[idx]) return;
+  t.packing[idx].done = !t.packing[idx].done;
+  saveData(); openDetail(tripId);
+}
+function delPackItem(tripId, idx) {
+  var t = data.trips.find(function(x) { return x.id === tripId; });
+  if (!t || !t.packing) return;
+  t.packing.splice(idx, 1);
+  saveData(); openDetail(tripId);
+}
+
+function renderTripExpensesHtml(t) {
+  var list = Array.isArray(t.expenses) ? t.expenses : [];
+  var total = 0;
+  var byPerson = {};
+  list.forEach(function(ex) {
+    var amt = Number(ex.amount) || 0;
+    total += amt;
+    var p = (ex.paidBy || "Ich").trim();
+    byPerson[p] = (byPerson[p] || 0) + amt;
+  });
+  var people = Object.keys(byPerson);
+  var summary = "";
+  if (people.length >= 2) {
+    var share = total / people.length;
+    var lines = people.map(function(p) {
+      var diff = byPerson[p] - share;
+      if (Math.abs(diff) < 0.01) return esc(p) + ": ausgeglichen";
+      return esc(p) + ": " + (diff > 0 ? ("bekommt <strong>+" + diff.toFixed(2) + " €</strong>") : ("schuldet <strong>" + diff.toFixed(2) + " €</strong>"));
+    }).join(" · ");
+    summary = '<div class="exp-summary"><strong>Kostensplit</strong> (Ø ' + share.toFixed(2) + ' € p. P.):<br>' + lines + '</div>';
+  }
+  var itemsHtml = list.map(function(ex, i) {
+    return '<div class="exp-item">' +
+      '<div><strong>' + esc(ex.desc) + '</strong><div style="font-size:11px;color:var(--muted);">Bezahlt von ' + esc(ex.paidBy || "Ich") + '</div></div>' +
+      '<div style="display:flex;align-items:center;gap:8px;"><strong>' + Number(ex.amount || 0).toFixed(2) + ' €</strong>' +
+      '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;font-size:11px;" onclick="delExpense(\'' + t.id + '\',' + i + ')">×</button></div></div>';
+  }).join("");
+
+  return '<div class="trip-tool-section">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+      '<h4 class="serif">💶 Ausgaben & Kostensplit</h4><span class="pill">Gesamt: ' + total.toFixed(2) + ' €</span>' +
+    '</div>' +
+    itemsHtml + summary +
+    '<form onsubmit="addExpense(event,\'' + t.id + '\')" style="display:grid;grid-template-columns:1.4fr 0.7fr 0.9fr auto;gap:6px;margin-top:8px;">' +
+      '<input id="ex-desc-' + t.id + '" class="input" style="padding:7px 9px;font-size:12.5px;" required placeholder="Wofür? (z. B. Hotel)">' +
+      '<input id="ex-amt-' + t.id + '" type="number" step="0.01" min="0" class="input" style="padding:7px 9px;font-size:12.5px;" required placeholder="€">' +
+      '<input id="ex-by-' + t.id + '" class="input" style="padding:7px 9px;font-size:12.5px;" placeholder="Wer?" value="Ich">' +
+      '<button type="submit" class="btn btn-soft btn-sm">＋</button>' +
+    '</form></div>';
+}
+
+function addExpense(e, tripId) {
+  e.preventDefault();
+  var t = data.trips.find(function(x) { return x.id === tripId; });
+  if (!t) return;
+  if (!Array.isArray(t.expenses)) t.expenses = [];
+  var desc = document.getElementById("ex-desc-" + tripId).value.trim();
+  var amt = Number(document.getElementById("ex-amt-" + tripId).value);
+  var paidBy = document.getElementById("ex-by-" + tripId).value.trim() || "Ich";
+  if (!desc || isNaN(amt)) return;
+  t.expenses.push({ desc: desc, amount: amt, paidBy: paidBy });
+  saveData(); openDetail(tripId);
+}
+function delExpense(tripId, idx) {
+  var t = data.trips.find(function(x) { return x.id === tripId; });
+  if (!t || !t.expenses) return;
+  t.expenses.splice(idx, 1);
+  saveData(); openDetail(tripId);
+}
+
+/* ==================== POSTKARTEN-GENERATOR ==================== */
+var _pcTrip = null;
+function openPostcard(tripId) {
+  var t = data.trips.find(function(x) { return x.id === tripId; });
+  if (!t) return;
+  _pcTrip = t;
+  var sel = document.getElementById("pc-photo-idx");
+  var photos = t.photos || [];
+  sel.innerHTML = photos.length
+    ? photos.map(function(_, i) { return '<option value="' + i + '">Foto #' + (i + 1) + '</option>'; }).join("")
+    : '<option value="-1">Kein Foto (nur Text)</option>';
+  document.getElementById("pc-note").value = "Grüße aus " + (t.city || t.country) + "!";
+  document.getElementById("postcard-modal").classList.add("open");
+  drawPostcard();
+}
+
+function drawPostcard() {
+  var c = document.getElementById("pc-canvas");
+  if (!c || !_pcTrip) return;
+  var g = c.getContext("2d");
+  var style = document.getElementById("pc-style").value;
+  var note = document.getElementById("pc-note").value || "";
+  var pIdx = Number(document.getElementById("pc-photo-idx").value);
+  var t = _pcTrip;
+
+  var bg = style === "dark" ? "#1c1816" : (style === "vintage" ? "#f4ead5" : "#ffffff");
+  var ink = style === "dark" ? "#faf7f2" : "#2c2520";
+  var muted = style === "dark" ? "#b8aa9e" : "#6f6359";
+  var accent = "#c26d4f";
+
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+
+  if (style === "vintage") {
+    g.strokeStyle = "#c9b38c";
+    g.lineWidth = 10;
+    g.strokeRect(24, 24, c.width - 48, c.height - 48);
+  }
+
+  function drawFooter() {
+    g.textAlign = "center";
+    g.fillStyle = ink;
+    g.font = "700 54px Georgia, serif";
+    g.fillText(getFlagByName(t.country) + " " + (t.city || t.title), c.width / 2, 855);
+    g.fillStyle = muted;
+    g.font = "600 26px system-ui, sans-serif";
+    g.fillText((t.country || "") + " · " + fmtRange(t.startDate, t.endDate), c.width / 2, 902);
+    g.fillStyle = accent;
+    g.font = "italic 34px Georgia, serif";
+    g.fillText(note, c.width / 2, 968);
+    g.fillStyle = muted;
+    g.font = "600 18px system-ui, sans-serif";
+    g.fillText("DISCOVER ME · REISETAGEBUCH", c.width / 2, 1028);
+  }
+
+  var px = 56, py = 56, pw = c.width - 112, ph = 710;
+  var photos = t.photos || [];
+  if (pIdx >= 0 && photos[pIdx] && photos[pIdx].src) {
+    var img = new Image();
+    img.onload = function() {
+      g.save();
+      g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+      if (style === "vintage") { g.strokeStyle = "#c9b38c"; g.lineWidth = 10; g.strokeRect(24, 24, c.width - 48, c.height - 48); }
+      var iw = img.naturalWidth, ih = img.naturalHeight;
+      var scale = Math.max(pw / iw, ph / ih);
+      var sx = (iw - pw / scale) / 2, sy = (ih - ph / scale) / 2;
+      g.beginPath(); g.rect(px, py, pw, ph); g.clip();
+      g.drawImage(img, sx, sy, pw / scale, ph / scale, px, py, pw, ph);
+      g.restore();
+      drawFooter();
+    };
+    img.src = photos[pIdx].src;
+  } else {
+    g.fillStyle = style === "dark" ? "#2d2520" : "#e9e0d0";
+    g.fillRect(px, py, pw, ph);
+    g.fillStyle = ink; g.textAlign = "center"; g.font = "140px system-ui";
+    g.fillText(getFlagByName(t.country), c.width / 2, py + ph / 2 + 45);
+    drawFooter();
+  }
+}
+
+function downloadPostcard() {
+  var c = document.getElementById("pc-canvas");
+  if (!c || !_pcTrip) return;
+  var a = document.createElement("a");
+  a.download = "postkarte-" + String(_pcTrip.city || "reise").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".png";
+  a.href = c.toDataURL("image/png");
+  a.click();
+  toast("Postkarte heruntergeladen! 💌");
+}
+
 /* ==================== INIT ==================== */
 function renderAllUI() {
   renderCategories();
   populateYearsAndCountries();
+  renderOnThisDay();
   renderMapList();
   renderAllTrips();
   renderBucket();
