@@ -811,6 +811,70 @@
   .gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .photo-item.clickable { cursor: pointer; }
 
+  /* ==================== KOMPAKTES FOTO-ALBUM ==================== */
+  .album-card {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--bg-alt); border: 1px solid var(--border);
+    border-radius: 16px; padding: 11px 13px; margin: 10px 0 14px;
+    cursor: pointer; transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    position: relative;
+  }
+  .album-card:hover {
+    border-color: var(--accent); transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+  }
+  .album-stack {
+    position: relative; width: 88px; height: 74px; flex-shrink: 0;
+  }
+  .album-layer {
+    position: absolute; inset: 0; border-radius: 12px;
+    overflow: hidden; background: var(--surface);
+    border: 2px solid var(--surface); box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+  }
+  .album-layer img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .album-layer.l3 { transform: rotate(-6deg) translate(-3px, 2px); opacity: 0.72; z-index: 1; }
+  .album-layer.l2 { transform: rotate(5deg) translate(3px, 1px); opacity: 0.88; z-index: 2; }
+  .album-layer.l1 { transform: rotate(0deg); z-index: 3; }
+  .album-count-badge {
+    position: absolute; bottom: 4px; right: 4px; z-index: 4;
+    background: rgba(20,16,14,0.82); color: #fff;
+    font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px;
+    backdrop-filter: blur(4px);
+  }
+  .album-info { flex: 1; min-width: 0; }
+  .album-title { font-family: var(--font-serif); font-size: 16.5px; font-weight: 700; line-height: 1.2; }
+  .album-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .album-mini-row {
+    display: flex; align-items: center; gap: 5px; margin-top: 7px;
+  }
+  .album-mini-thumb {
+    width: 28px; height: 22px; border-radius: 5px; object-fit: cover;
+    border: 1px solid var(--border); display: block;
+  }
+  .album-more {
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 2px 6px; border-radius: 6px;
+  }
+  .album-open-pill {
+    flex-shrink: 0; font-size: 12px; font-weight: 700;
+    color: var(--accent); background: var(--surface);
+    border: 1px solid var(--border); padding: 6px 11px; border-radius: 999px;
+    white-space: nowrap;
+  }
+  @media (max-width: 480px) {
+    .album-open-pill { display: none; }
+  }
+  /* Bearbeiten-Vorschau horizontal scrollbar statt langes Grid nach unten */
+  #f-photos-preview {
+    display: flex; flex-wrap: nowrap; gap: 8px;
+    overflow-x: auto; padding-bottom: 6px; margin-top: 8px;
+    scroll-snap-type: x proximity;
+  }
+  #f-photos-preview .photo-item {
+    flex: 0 0 120px; scroll-snap-align: start;
+  }
+
   /* ==================== POSTKARTEN-GENERATOR ==================== */
   .pc-preview-wrap { display: flex; justify-content: center; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin: 12px 0; }
   #pc-canvas { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.18); }
@@ -2682,10 +2746,7 @@ function openCountryDetail(feature) {
     '<div class="trip-meta">' + matches.length + ' ' + (matches.length === 1 ? 'Besuch' : 'Besuche') + (years.length ? ' · Jahre: ' + years.join(", ") : '') + '</div></div>' +
     '<button class="close-btn" onclick="closeModal(\'country-modal\')">×</button></div>' +
     (cities.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + cities.map(function(c) { return '<span class="pill">' + esc(c) + '</span>'; }).join("") + '</div>' : '') +
-    (photos.length ? '<div style="display:flex;justify-content:flex-end;margin-bottom:6px;"><button type="button" class="btn btn-soft btn-sm" onclick="openCountryGallery(\'' + esc(info.name).replace(/'/g, "\\'") + '\',0)">🖼 Galerie (' + photos.length + ')</button></div>' +
-      '<div class="photo-grid" style="margin-bottom:12px;">' + photos.map(function(p, i) {
-        return '<div class="photo-item clickable" onclick="openCountryGallery(\'' + esc(info.name).replace(/'/g, "\\'") + '\',' + i + ')"><img src="' + p.src + '" style="height:100px;"></div>';
-      }).join("") + '</div>' : '') +
+    renderCompactAlbumHtml(photos, "openCountryGallery('" + esc(info.name).replace(/'/g, "\\'") + "',0)", "Fotos aus " + info.name) +
     (matches.length ? '<div style="display:grid;gap:8px;margin-bottom:14px;">' + matches.map(function(t) {
       return '<button type="button" class="qa-card" style="text-align:left;" onclick="closeModal(\'country-modal\');openDetail(\'' + t.id + '\')">' +
         '<div style="font-weight:700;">' + esc(t.title || t.city) + '</div>' +
@@ -3208,22 +3269,39 @@ function closeGallery() {
   closeModal("gallery-modal");
 }
 
+function renderCompactAlbumHtml(photos, onClickExpr, titleText) {
+  if (!photos || !photos.length) return '';
+  var cnt = photos.length;
+  var stackHtml = '';
+  if (cnt >= 3) stackHtml += '<div class="album-layer l3"><img src="' + photos[2].src + '" alt=""></div>';
+  if (cnt >= 2) stackHtml += '<div class="album-layer l2"><img src="' + photos[1].src + '" alt=""></div>';
+  stackHtml += '<div class="album-layer l1"><img src="' + photos[0].src + '" alt=""></div>';
+  var miniSlice = photos.slice(1, 4);
+  var extra = Math.max(0, cnt - 4);
+  var miniRow = cnt > 1
+    ? '<div class="album-mini-row">' +
+        miniSlice.map(function(p) { return '<img class="album-mini-thumb" src="' + p.src + '" alt="">'; }).join('') +
+        (extra > 0 ? '<span class="album-more">+' + extra + '</span>' : '') +
+      '</div>'
+    : '';
+  return '<div class="album-card" onclick="' + onClickExpr + '" role="button" tabindex="0">' +
+    '<div class="album-stack">' + stackHtml +
+      '<span class="album-count-badge">' + cnt + '</span>' +
+    '</div>' +
+    '<div class="album-info">' +
+      '<div class="album-title">' + esc(titleText || 'Fotoalbum') + '</div>' +
+      '<div class="album-sub">' + cnt + ' ' + (cnt === 1 ? 'Foto' : 'Fotos') + ' · Tippen zum Öffnen</div>' +
+      miniRow +
+    '</div>' +
+    '<span class="album-open-pill">Öffnen →</span>' +
+  '</div>';
+}
+
 function openDetail(id) {
   var t = data.trips.find(function(x) { return x.id === id; });
   if (!t) return;
   var cat = data.categories.find(function(c) { return c.id === t.category; }) || { name: "Reise", color: "#c26d4f" };
-  var photosHtml = (t.photos && t.photos.length)
-    ? '<div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;">' +
-        '<h4 class="serif">Fotos</h4>' +
-        '<button type="button" class="btn btn-soft btn-sm" onclick="openTripGallery(\'' + t.id + '\',0)">🖼 Galerie (' + t.photos.length + ')</button>' +
-      '</div>' +
-      '<div class="photo-grid" style="margin-bottom:12px;">' +
-        t.photos.map(function(p, i) {
-          return '<div class="photo-item clickable" onclick="openTripGallery(\'' + t.id + '\',' + i + ')"><img src="' + p.src + '" style="height:120px;">' +
-            (p.caption ? '<div style="padding:5px;font-size:11px;color:var(--muted);">' + esc(p.caption) + '</div>' : '') + '</div>';
-        }).join("") +
-      '</div>'
-    : '';
+  var photosHtml = renderCompactAlbumHtml(t.photos, "openTripGallery('" + t.id + "',0)", "Fotoalbum");
   var qaKeys = Object.keys(t.journal || {});
   var qaHtml = qaKeys.length ? '<h4 class="serif" style="margin:12px 0 8px;">Reisetagebuch</h4><div style="display:grid;gap:8px;">' +
     qaKeys.map(function(k) { return '<div class="qa-card"><div class="qa-q">' + esc(JOURNAL_QUESTIONS[k] || "") + '</div><div class="qa-a">' + esc(t.journal[k]) + '</div></div>'; }).join("") + '</div>' : '';
