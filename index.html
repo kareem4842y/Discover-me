@@ -645,6 +645,97 @@
     100% { offset-distance: 100%; transform: scale(0.85); opacity: 0; }
   }
 
+
+  /* ==================== UPLOAD PROGRESS BAR ==================== */
+  .upload-progress {
+    display: none; margin-top: 8px; padding: 10px 12px;
+    border-radius: 12px; background: var(--bg-alt); border: 1px solid var(--border);
+  }
+  .upload-progress.active { display: block; animation: dmFadeUp 0.25s ease both; }
+  .upload-progress-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 700; margin-bottom: 6px;
+  }
+  .upload-progress-track {
+    height: 8px; border-radius: 999px; background: var(--border); overflow: hidden;
+  }
+  .upload-progress-fill {
+    height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--gold), var(--accent));
+    background-size: 200% 100%;
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: dmShimmer 1.4s linear infinite;
+  }
+  @keyframes dmShimmer {
+    from { background-position: 0% 0%; }
+    to   { background-position: 200% 0%; }
+  }
+
+  /* ==================== SPOTIFY-WRAPPED-STYLE STORY BARS & ANIMATIONS ==================== */
+  .ss-story-bars {
+    display: flex; gap: 4px; margin-bottom: 10px; width: 100%;
+  }
+  .ss-story-seg {
+    flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.22); overflow: hidden;
+    position: relative;
+  }
+  .ss-story-seg-fill {
+    height: 100%; width: 0%; border-radius: 99px;
+    background: linear-gradient(90deg, #f2d29b, #ff8f6b);
+  }
+  .ss-story-seg.done .ss-story-seg-fill { width: 100%; }
+  .ss-story-seg.active .ss-story-seg-fill {
+    width: 100%;
+    transform-origin: left center;
+    animation: ssSegFill 4.5s linear forwards;
+  }
+  .ss-paused .ss-story-seg.active .ss-story-seg-fill {
+    animation-play-state: paused;
+  }
+  @keyframes ssSegFill {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+  .ss-wrapped-pill {
+    display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 999px;
+    background: rgba(242,210,155,0.22); color: #f2d29b; border: 1px solid rgba(242,210,155,0.38);
+    margin-bottom: 6px; animation: dmWrappedPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .ss-tap-zone {
+    position: absolute; top: 0; bottom: 0; z-index: 3; width: 28%; cursor: pointer;
+  }
+  .ss-tap-left { left: 0; }
+  .ss-tap-right { right: 0; }
+  .ss-anim-wrapped {
+    animation: dmWrappedZoom 0.68s cubic-bezier(0.34, 1.56, 0.64, 1) both, ssKenBurns 4.4s 0.68s ease-out forwards;
+  }
+  @keyframes dmWrappedZoom {
+    0%   { opacity: 0; transform: scale(0.76) rotate(-2.5deg); }
+    65%  { opacity: 1; transform: scale(1.03) rotate(0.6deg); }
+    100% { opacity: 1; transform: scale(1.0) rotate(0deg); }
+  }
+  @keyframes dmWrappedPop {
+    0%   { opacity: 0; transform: scale(0.65) translateY(10px); }
+    70%  { opacity: 1; transform: scale(1.06) translateY(-2px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .wrapped-anim-in {
+    animation: dmWrappedPop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .wrapped-box {
+    background-size: 200% 200%;
+    animation: dmWrappedBg 8s ease infinite;
+  }
+  @keyframes dmWrappedBg {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .ss-shuffle-btn.active {
+    background: #f2d29b !important; color: #2c2520 !important;
+  }
+
 </style>
 </head>
 <body>
@@ -716,6 +807,7 @@
             </div>
             <div class="map-top-right">
               <button id="btn-hd" class="map-chip" onclick="loadWorldTopology('50m')">HD 50m</button>
+              <button id="btn-photo-shuffle" class="map-chip" onclick="shuffleMapPhotos()" title="Fotos auf der Karte neu durchmischen">🔀</button>
               <button id="btn-photo" class="map-chip active" onclick="togglePhotoMode()">📷 Fotomode</button>
             </div>
           </div>
@@ -933,6 +1025,13 @@
       <div class="field form-full">
         <label>Fotos hochladen (mit Bildunterschrift)</label>
         <input id="f-photos" type="file" accept="image/*,.heic,.heif,.heics,.heifs,.avif,.webp,.bmp,.tif,.tiff,.dng,.raw" multiple onchange="handlePhotos(event)" class="input">
+        <div id="upload-progress" class="upload-progress">
+          <div class="upload-progress-head">
+            <span id="upload-progress-label">Fotos werden verarbeitet…</span>
+            <span id="upload-progress-pct">0%</span>
+          </div>
+          <div class="upload-progress-track"><div id="upload-progress-fill" class="upload-progress-fill"></div></div>
+        </div>
         <div id="f-photos-preview" class="photo-grid"></div>
       </div>
       <div class="field form-full">
@@ -1009,11 +1108,13 @@
     <!-- Obere Leiste -->
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;flex-wrap:wrap;">
       <div>
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.14em;opacity:0.7;">Rückblick-Slideshow</div>
+        <div id="ss-mode-label" style="font-size:11px;text-transform:uppercase;letter-spacing:0.14em;opacity:0.7;">Rückblick-Slideshow</div>
         <div id="ss-counter" style="font-size:13px;font-weight:700;">1 / 1</div>
       </div>
-      <div style="display:flex;gap:7px;align-items:center;">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button id="ss-shuffle-btn" class="btn btn-sm ss-shuffle-btn active" style="background:rgba(255,255,255,0.16);color:#fff;" onclick="toggleSlideshowShuffle()" title="Reihenfolge mischen">🔀 Mix</button>
         <select id="ss-style" class="ss-style-select" onchange="setSlideshowStyle(this.value)" title="Übergangseffekt">
+          <option value="wrapped">🎉 Wrapped</option>
           <option value="mix">✨ Mix</option>
           <option value="cine">🎬 Kino-Zoom</option>
           <option value="slide">💨 Slide & Tilt</option>
@@ -1024,18 +1125,19 @@
         <button class="close-btn" style="background:rgba(255,255,255,0.16);color:#fff;" onclick="closeSlideshow()">×</button>
       </div>
     </div>
-    <!-- Fortschrittsbalken -->
-    <div style="height:4px;background:rgba(255,255,255,0.18);border-radius:99px;overflow:hidden;margin-bottom:10px;">
-      <div id="ss-progress" style="height:100%;width:0%;background:linear-gradient(90deg,#f2d29b,#e29b6e);transition:width 0.45s cubic-bezier(0.22,1,0.36,1);"></div>
-    </div>
+    <!-- Spotify-Wrapped-Style Story-Segmente -->
+    <div id="ss-story-bars" class="ss-story-bars"></div>
     <!-- Bild-Bühne -->
     <div id="ss-stage" class="ss-stage">
       <div id="ss-backdrop" class="ss-backdrop"></div>
       <div class="ss-vignette"></div>
+      <div class="ss-tap-zone ss-tap-left" onclick="slideshowNav(-1)" title="Vorheriges Foto"></div>
+      <div class="ss-tap-zone ss-tap-right" onclick="slideshowNav(1)" title="Nächstes Foto"></div>
       <div class="ss-img-wrap">
         <img id="ss-img" src="" alt="">
       </div>
       <div id="ss-overlay" class="ss-overlay">
+        <div id="ss-badge-label" class="ss-wrapped-pill">Erinnerung</div>
         <div id="ss-title" class="serif" style="font-size:25px;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,0.45);"></div>
         <div id="ss-meta" style="font-size:13px;opacity:0.88;margin-top:4px;"></div>
         <div id="ss-caption" style="font-size:13.5px;color:#f2d29b;margin-top:5px;font-style:italic;"></div>
@@ -2202,7 +2304,7 @@ function drawWorld() {
 
     if (drawPhoto) {
       var pr = Math.min(23, 14 + cam.zoom * 0.9);
-      var src = trip.photos[0].src;
+      var src = trip.photos[getMapPhotoIndex(trip)].src;
       var img = imgCache.get(src);
       if (!img) { img = new Image(); img.onload = function() { drawWorld(); }; img.src = src; imgCache.set(src, img); }
       ctx.save();
@@ -2241,6 +2343,31 @@ function findCountryAt(mx, my) {
 }
 
 function setProjection(p) { prefs.proj = p; savePrefs(); applyPrefs(); drawWorld(); }
+var mapPhotoOffsets = {};
+function getMapPhotoIndex(trip) {
+  var len = (trip.photos && trip.photos.length) || 0;
+  if (len <= 1) return 0;
+  if (mapPhotoOffsets[trip.id] == null) {
+    mapPhotoOffsets[trip.id] = Math.floor(Math.random() * len);
+  }
+  return mapPhotoOffsets[trip.id] % len;
+}
+function shuffleMapPhotos() {
+  var changed = 0;
+  data.trips.forEach(function(t) {
+    var len = (t.photos && t.photos.length) || 0;
+    if (len > 1) {
+      var prev = getMapPhotoIndex(t);
+      var next = (prev + 1 + Math.floor(Math.random() * (len - 1))) % len;
+      mapPhotoOffsets[t.id] = next;
+      changed++;
+    } else if (len === 1) {
+      mapPhotoOffsets[t.id] = 0;
+    }
+  });
+  drawWorld();
+  toast(changed ? "Fotomodus-Bilder neu durchgemischt! 🔀" : "Bilder auf der Karte aktualisiert");
+}
 function togglePhotoMode() { prefs.photoMode = !prefs.photoMode; savePrefs(); applyPrefs(); drawWorld(); }
 function zoomStep(f) { cam.zoom = Math.max(1, Math.min(28, cam.zoom * f)); drawWorld(); }
 function resetCamera() { cam.rotLon = 12; cam.rotLat = 38; cam.zoom = 1; cam.panX = 0; cam.panY = 0; drawWorld(); }
@@ -2580,6 +2707,35 @@ function openTripModal(pre) {
 }
 
 var _photosPending = 0;
+var _uploadTotal = 0;
+var _uploadDone = 0;
+
+function updateUploadProgressBar() {
+  var wrap = document.getElementById("upload-progress");
+  var fill = document.getElementById("upload-progress-fill");
+  var lbl = document.getElementById("upload-progress-label");
+  var pctEl = document.getElementById("upload-progress-pct");
+  if (!wrap || !fill || !lbl || !pctEl) return;
+  if (_uploadTotal <= 0) {
+    wrap.classList.remove("active");
+    return;
+  }
+  wrap.classList.add("active");
+  var pct = Math.min(100, Math.round((_uploadDone / _uploadTotal) * 100));
+  fill.style.width = pct + "%";
+  pctEl.textContent = pct + "%";
+  if (_uploadDone >= _uploadTotal) {
+    lbl.textContent = "✓ " + _uploadTotal + (_uploadTotal === 1 ? " Bild fertig!" : " Bilder fertig!");
+    setTimeout(function() {
+      if (_photosPending === 0) {
+        wrap.classList.remove("active");
+        _uploadTotal = 0; _uploadDone = 0;
+      }
+    }, 1200);
+  } else {
+    lbl.textContent = "Bilder werden verarbeitet… (" + _uploadDone + "/" + _uploadTotal + ")";
+  }
+}
 
 function updateSaveBtnState() {
   var btn = document.querySelector('#trip-modal button[type="submit"]');
@@ -2649,12 +2805,17 @@ function compressBlobToJpegDataUrl(blob) {
 function handlePhotos(e) {
   var files = Array.prototype.slice.call(e.target.files || []);
   if (!files.length) return;
+  if (_photosPending === 0) { _uploadTotal = 0; _uploadDone = 0; }
+  _uploadTotal += files.length;
   _photosPending += files.length;
   updateSaveBtnState();
+  updateUploadProgressBar();
 
   function doneOne() {
+    _uploadDone++;
     _photosPending = Math.max(0, _photosPending - 1);
     updateSaveBtnState();
+    updateUploadProgressBar();
     renderPhotoPreviews();
   }
 
@@ -2756,7 +2917,7 @@ function openDetail(id) {
     photosHtml + qaHtml +
     '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">' +
     '<button class="btn btn-danger btn-sm" onclick="deleteTrip(\'' + t.id + '\')">Löschen</button>' +
-    '<div style="display:flex;gap:8px;"><button class="btn btn-soft btn-sm" onclick="closeModal(\'detail-modal\');focusTrip(\'' + t.id + '\')">Auf Karte</button>' +
+    '<div style="display:flex;gap:8px;"><button class="btn btn-sage btn-sm" onclick="closeModal(\'detail-modal\');openSlideshow(\'' + t.id + '\')">▶ Slideshow</button><button class="btn btn-soft btn-sm" onclick="closeModal(\'detail-modal\');focusTrip(\'' + t.id + '\')">Auf Karte</button>' +
     '<button class="btn btn-primary btn-sm" onclick="editTrip(\'' + t.id + '\')">Bearbeiten</button></div></div>';
   document.getElementById("detail-modal").classList.add("open");
 }
@@ -2954,7 +3115,11 @@ function buildWrapped() {
 function renderWrapped() {
   document.getElementById("wrapped-bars").innerHTML = wrappedSlides.map(function(_, i) { return '<div class="wrapped-bar ' + (i <= wrappedIdx ? "done" : "") + '"></div>'; }).join("");
   var s = wrappedSlides[wrappedIdx];
-  document.getElementById("wrapped-body").innerHTML =
+  var wb = document.getElementById("wrapped-body");
+  wb.classList.remove("wrapped-anim-in");
+  void wb.offsetWidth;
+  wb.classList.add("wrapped-anim-in");
+  wb.innerHTML =
     '<div style="font-size:12px;text-transform:uppercase;letter-spacing:0.12em;opacity:0.8;">' + s.k + '</div>' +
     (s.photo ? '<img src="' + s.photo + '" class="wrapped-photo">' : '<div class="wrapped-big">' + s.big + '</div>') +
     '<div class="serif" style="font-size:22px;">' + (s.photo ? s.big : "") + '</div>' +
@@ -2988,16 +3153,26 @@ function openAlbum() {
   document.getElementById("album-modal").classList.add("open");
 }
 
-/* ==================== RÜCKBLICK-SLIDESHOW ==================== */
-var ssSlides = [], ssIdx = 0, ssTimer = null, ssPlaying = true, ssDir = 1, ssStyle = "mix";
-var ssBound = false;
+/* ==================== RÜCKBLICK-SLIDESHOW (EINZEL & GLOBAL, SHUFFLE, WRAPPED-STYLE) ==================== */
+var ssSlides = [], ssBaseSlides = [], ssIdx = 0, ssTimer = null, ssPlaying = true, ssDir = 1;
+var ssStyle = "wrapped", ssShuffle = true, ssTripId = null, ssBound = false;
+
+function shuffleArray(arr) {
+  var copy = arr.slice();
+  for (var i = copy.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+  }
+  return copy;
+}
 
 function getSlideshowAnimClass() {
   var mode = ssStyle;
   if (mode === "mix") {
-    var pool = ["cine", "slide", "blur", "flip"];
+    var pool = ["wrapped", "cine", "slide", "blur", "flip"];
     mode = pool[ssIdx % pool.length];
   }
+  if (mode === "wrapped") return "ss-anim-wrapped";
   if (mode === "slide") return ssDir >= 0 ? "ss-anim-slide-next" : "ss-anim-slide-prev";
   if (mode === "blur") return "ss-anim-blur";
   if (mode === "flip") return "ss-anim-flip";
@@ -3005,11 +3180,24 @@ function getSlideshowAnimClass() {
 }
 
 function setSlideshowStyle(val) {
-  ssStyle = val || "mix";
+  ssStyle = val || "wrapped";
   if (document.getElementById("slideshow-modal").classList.contains("open")) {
     renderSlideshow();
     if (ssPlaying) startSlideshowTimer();
   }
+}
+
+function toggleSlideshowShuffle() {
+  ssShuffle = !ssShuffle;
+  var btn = document.getElementById("ss-shuffle-btn");
+  if (btn) btn.classList.toggle("active", ssShuffle);
+  if (!ssBaseSlides.length) return;
+  ssSlides = ssShuffle ? shuffleArray(ssBaseSlides) : ssBaseSlides.slice();
+  ssIdx = 0;
+  ssDir = 1;
+  renderSlideshow();
+  if (ssPlaying) startSlideshowTimer();
+  toast(ssShuffle ? "Fotos gemischt 🔀" : "Chronologische Reihenfolge");
 }
 
 function bindSlideshowGestures() {
@@ -3038,32 +3226,58 @@ function bindSlideshowGestures() {
   });
 }
 
-function openSlideshow() {
-  ssSlides = [];
-  var sorted = data.trips.slice().sort(function(a, b) { return (a.startDate || "").localeCompare(b.startDate || ""); });
-  sorted.forEach(function(t) {
+function openSlideshow(tripId) {
+  ssTripId = tripId || null;
+  ssBaseSlides = [];
+  var sourceTrips = ssTripId
+    ? data.trips.filter(function(t) { return t.id === ssTripId; })
+    : data.trips.slice().sort(function(a, b) { return (a.startDate || "").localeCompare(b.startDate || ""); });
+
+  sourceTrips.forEach(function(t) {
     (t.photos || []).forEach(function(p) {
-      ssSlides.push({
+      ssBaseSlides.push({
         src: p.src,
         caption: p.caption || "",
         title: t.title || t.city,
+        country: t.country || "",
         meta: getFlagByName(t.country) + " " + t.city + ", " + t.country + " · " + fmtRange(t.startDate, t.endDate)
       });
     });
   });
-  if (!ssSlides.length) {
-    toast("Lade zuerst mindestens ein Foto zu einer Reise hoch.");
+  if (!ssBaseSlides.length) {
+    toast(ssTripId ? "Diese Reise hat noch keine Fotos." : "Lade zuerst mindestens ein Foto zu einer Reise hoch.");
     return;
   }
   bindSlideshowGestures();
+  ssSlides = ssShuffle ? shuffleArray(ssBaseSlides) : ssBaseSlides.slice();
   ssIdx = 0;
   ssDir = 1;
   ssPlaying = true;
   document.getElementById("ss-play-btn").textContent = "⏸ Pause";
+  document.getElementById("ss-shuffle-btn").classList.toggle("active", ssShuffle);
+  document.getElementById("ss-style").value = ssStyle;
+  document.getElementById("ss-mode-label").textContent = ssTripId
+    ? ("Reise-Slideshow · " + (sourceTrips[0].city || sourceTrips[0].title))
+    : "Rückblick-Slideshow";
   document.getElementById("ss-shell").classList.remove("ss-paused");
   document.getElementById("slideshow-modal").classList.add("open");
   renderSlideshow();
   startSlideshowTimer();
+}
+
+function renderStoryBars() {
+  var wrap = document.getElementById("ss-story-bars");
+  if (!wrap) return;
+  var total = ssSlides.length;
+  if (total <= 20) {
+    wrap.innerHTML = ssSlides.map(function(_, i) {
+      var cls = i < ssIdx ? "done" : (i === ssIdx ? "active" : "");
+      return '<div class="ss-story-seg ' + cls + '"><div class="ss-story-seg-fill"></div></div>';
+    }).join("");
+  } else {
+    var pct = Math.round(((ssIdx + 1) / total) * 100);
+    wrap.innerHTML = '<div class="ss-story-seg"><div class="ss-story-seg-fill" style="width:' + pct + '%;transition:width 0.35s ease;"></div></div>';
+  }
 }
 
 function renderSlideshow() {
@@ -3072,20 +3286,24 @@ function renderSlideshow() {
   var img = document.getElementById("ss-img");
   var backdrop = document.getElementById("ss-backdrop");
   var overlay = document.getElementById("ss-overlay");
+  var pill = document.getElementById("ss-badge-label");
 
   backdrop.style.backgroundImage = 'url("' + s.src.replace(/"/g, '%22') + '")';
   img.className = "";
   overlay.classList.remove("ss-text-anim");
+  if (pill) { pill.style.animation = "none"; void pill.offsetWidth; pill.style.animation = ""; }
   img.src = s.src;
-  void img.offsetWidth; // Reflow triggern, damit die Animation sauber neu startet
+  void img.offsetWidth;
   img.className = getSlideshowAnimClass();
   overlay.classList.add("ss-text-anim");
 
+  var labels = ["Moment #" + (ssIdx + 1), s.country || "Erinnerung", "Unvergessen", "Flashback"];
+  if (pill) pill.textContent = ssTripId ? ("Highlight #" + (ssIdx + 1)) : labels[ssIdx % labels.length];
   document.getElementById("ss-title").textContent = s.title;
   document.getElementById("ss-meta").textContent = s.meta;
   document.getElementById("ss-caption").textContent = s.caption ? "„" + s.caption + "“" : "";
   document.getElementById("ss-counter").textContent = (ssIdx + 1) + " / " + ssSlides.length;
-  document.getElementById("ss-progress").style.width = (((ssIdx + 1) / ssSlides.length) * 100) + "%";
+  renderStoryBars();
 }
 
 function slideshowNav(d) {
