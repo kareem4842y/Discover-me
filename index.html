@@ -921,7 +921,225 @@
     flex: 0 0 120px; scroll-snap-align: start;
   }
 
-  /* ==================== POSTKARTEN-GENERATOR ==================== */
+  /* ==================== AUSGABEN-RECHNER (ABRECHNUNG) ==================== */
+  .exp-calc-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: var(--bg-alt); color: var(--ink); border: 1px solid var(--border);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .exp-calc-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .settle-kpi {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0;
+  }
+  .settle-kpi-box {
+    background: var(--bg-alt); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 8px; text-align: center;
+  }
+  .settle-kpi-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .settle-kpi-val { font-family: var(--font-serif); font-size: 20px; margin-top: 2px; }
+  .settle-transfers {
+    background: rgba(93,138,104,0.10); border: 1.5px solid rgba(93,138,104,0.35);
+    border-radius: 16px; padding: 12px 14px; margin: 14px 0;
+  }
+  .settle-transfer-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; background: var(--surface); border-radius: 11px; margin-top: 8px;
+    font-size: 13.5px; border: 1px solid var(--border);
+  }
+  .settle-transfer-amt {
+    font-weight: 800; color: var(--accent-dark); white-space: nowrap;
+    background: rgba(194,109,79,0.12); padding: 3px 9px; border-radius: 999px;
+  }
+  .settle-person-card {
+    background: var(--bg-alt); border: 1px solid var(--border); border-radius: 15px;
+    padding: 12px 14px; margin-bottom: 10px;
+  }
+  .settle-person-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed var(--border);
+  }
+  .settle-person-name { font-family: var(--font-serif); font-size: 17px; font-weight: 700; }
+  .settle-pill {
+    font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .settle-pill.plus { background: rgba(93,138,104,0.18); color: #365e41; }
+  .settle-pill.minus { background: rgba(192,74,61,0.14); color: var(--danger); }
+  .settle-pill.even { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+  html[data-theme="midnight"] .settle-pill.plus { color: #9cd1a9; }
+  .settle-line {
+    display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px;
+    padding: 3px 0; color: var(--muted);
+  }
+  .settle-person-foot {
+    display: flex; justify-content: space-between; font-size: 13px; font-weight: 700;
+    margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border);
+  }
+  @media (max-width: 480px) {
+    .settle-kpi { grid-template-columns: 1fr; }
+  }
+
+  /* ==================== AUSGABEN-RECHNER (ABRECHNUNG) ==================== */
+var _lastSettleText = "";
+
+function computeSettlement(expenses) {
+  var total = 0;
+  var map = {};
+  (expenses || []).forEach(function(ex) {
+    var amt = Number(ex.amount) || 0;
+    var rawName = (ex.paidBy || "Ich").trim();
+    var key = rawName.toLowerCase();
+    if (!map[key]) map[key] = { name: rawName, paid: 0, items: [] };
+    map[key].paid += amt;
+    map[key].items.push({ desc: ex.desc || "Ausgabe", amount: amt });
+    total += amt;
+  });
+
+  var people = Object.keys(map).map(function(k) { return map[k]; });
+  var count = people.length;
+  var share = count > 0 ? total / count : 0;
+
+  people.forEach(function(p) {
+    p.balance = p.paid - share;
+  });
+  people.sort(function(a, b) { return b.paid - a.paid; });
+
+  // Minimale Überweisungen (Greedy Debt Settlement)
+  var debtors = [];
+  var creditors = [];
+  people.forEach(function(p) {
+    var bal = Math.round(p.balance * 100) / 100;
+    if (bal < -0.005) debtors.push({ name: p.name, amount: -bal });
+    else if (bal > 0.005) creditors.push({ name: p.name, amount: bal });
+  });
+  debtors.sort(function(a, b) { return b.amount - a.amount; });
+  creditors.sort(function(a, b) { return b.amount - a.amount; });
+
+  var transfers = [];
+  var i = 0, j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    var pay = Math.min(debtors[i].amount, creditors[j].amount);
+    pay = Math.round(pay * 100) / 100;
+    if (pay > 0.005) {
+      transfers.push({ from: debtors[i].name, to: creditors[j].name, amount: pay });
+    }
+    debtors[i].amount = Math.round((debtors[i].amount - pay) * 100) / 100;
+    creditors[j].amount = Math.round((creditors[j].amount - pay) * 100) / 100;
+    if (debtors[i].amount <= 0.005) i++;
+    if (creditors[j].amount <= 0.005) j++;
+  }
+
+  return { total: total, count: count, share: share, people: people, transfers: transfers };
+}
+
+function fmtEur(n) {
+  return Number(n || 0).toFixed(2).replace(".", ",") + " €";
+}
+
+function openSettlement(tripId) {
+  var t = data.trips.find(function(x) { return x.id === tripId; });
+  if (!t) return;
+  var expenses = Array.isArray(t.expenses) ? t.expenses : [];
+  var sub = document.getElementById("settle-subtitle");
+  if (sub) sub.textContent = (t.title || t.city) + " · " + expenses.length + (expenses.length === 1 ? " Eintrag" : " Einträge");
+
+  var body = document.getElementById("settle-body");
+  if (!expenses.length) {
+    _lastSettleText = "";
+    body.innerHTML = '<div class="empty" style="padding:26px 16px;">Noch keine Ausgaben eingetragen.<br>Füge erst mindestens eine Ausgabe hinzu, um sie abzurechnen.</div>';
+    document.getElementById("settle-modal").classList.add("open");
+    return;
+  }
+
+  var res = computeSettlement(expenses);
+  var kpiHtml =
+    '<div class="settle-kpi">' +
+      '<div class="settle-kpi-box"><div class="settle-kpi-lbl">Gesamtausgaben</div><div class="settle-kpi-val">' + fmtEur(res.total) + '</div></div>' +
+      '<div class="settle-kpi-box"><div class="settle-kpi-lbl">Personen</div><div class="settle-kpi-val">' + res.count + '</div></div>' +
+      '<div class="settle-kpi-box"><div class="settle-kpi-lbl">Pro Person</div><div class="settle-kpi-val">' + fmtEur(res.share) + '</div></div>' +
+    '</div>';
+
+  var transfersHtml = "";
+  if (res.count <= 1) {
+    transfersHtml = '<div class="settle-transfers" style="text-align:center;font-size:13px;">' +
+      'Alle Ausgaben wurden bisher von <strong>' + esc(res.people[0].name) + '</strong> bezahlt – es sind keine Überweisungen nötig.' +
+      '</div>';
+  } else if (!res.transfers.length) {
+    transfersHtml = '<div class="settle-transfers" style="text-align:center;font-size:13.5px;font-weight:700;">' +
+      '✅ Perfekt! Alle sind bereits komplett ausgeglichen.' +
+      '</div>';
+  } else {
+    transfersHtml = '<div class="settle-transfers">' +
+      '<div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sage);">So ist alles wieder gleich</div>' +
+      res.transfers.map(function(tr) {
+        return '<div class="settle-transfer-row">' +
+          '<span><strong>' + esc(tr.from) + '</strong> → <strong>' + esc(tr.to) + '</strong></span>' +
+          '<span class="settle-transfer-amt">' + fmtEur(tr.amount) + '</span>' +
+        '</div>';
+      }).join("") +
+    '</div>';
+  }
+
+  var peopleHtml = '<h4 class="serif" style="margin:14px 0 8px;font-size:17px;">Einzelrechnung pro Person</h4>' +
+    res.people.map(function(p) {
+      var bal = Math.round(p.balance * 100) / 100;
+      var pillCls = bal > 0.005 ? "plus" : (bal < -0.005 ? "minus" : "even");
+      var pillTxt = bal > 0.005
+        ? ("+" + fmtEur(bal) + " überbezahlt")
+        : (bal < -0.005 ? ("-" + fmtEur(-bal) + " offen") : "Ausgeglichen");
+      var lines = p.items.map(function(it) {
+        return '<div class="settle-line"><span>' + esc(it.desc) + '</span><span>' + fmtEur(it.amount) + '</span></div>';
+      }).join("");
+      return '<div class="settle-person-card">' +
+        '<div class="settle-person-head">' +
+          '<span class="settle-person-name">' + esc(p.name) + '</span>' +
+          '<span class="settle-pill ' + pillCls + '">' + pillTxt + '</span>' +
+        '</div>' +
+        lines +
+        '<div class="settle-person-foot"><span>Bezahlt (Soll: ' + fmtEur(res.share) + ')</span><span>' + fmtEur(p.paid) + '</span></div>' +
+      '</div>';
+    }).join("");
+
+  body.innerHTML = kpiHtml + transfersHtml + peopleHtml;
+
+  // Klartext für WhatsApp / Teilen vorbereiten
+  var txt = ["Abrechnung: " + (t.title || t.city),
+    "Gesamt: " + fmtEur(res.total) + " | " + res.count + " Personen | Pro Person: " + fmtEur(res.share),
+    ""];
+  res.people.forEach(function(p) {
+    var bal = Math.round(p.balance * 100) / 100;
+    var status = bal > 0.005 ? ("bekommt " + fmtEur(bal)) : (bal < -0.005 ? ("schuldet " + fmtEur(-bal)) : "ausgeglichen");
+    txt.push("• " + p.name + ": " + fmtEur(p.paid) + " gezahlt (" + status + ")");
+  });
+  if (res.transfers.length) {
+    txt.push("", "Überweisungen:");
+    res.transfers.forEach(function(tr) {
+      txt.push("→ " + tr.from + " überweist " + fmtEur(tr.amount) + " an " + tr.to);
+    });
+  }
+  _lastSettleText = txt.join("\n");
+
+  document.getElementById("settle-modal").classList.add("open");
+}
+
+function copySettlementText() {
+  if (!_lastSettleText) { toast("Keine Abrechnung zum Kopieren"); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(_lastSettleText).then(function() {
+      toast("Abrechnung kopiert! 📋");
+    }).catch(fallbackCopySettle);
+  } else {
+    fallbackCopySettle();
+  }
+  function fallbackCopySettle() {
+    var ta = document.createElement("textarea");
+    ta.value = _lastSettleText;
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+    toast("Abrechnung kopiert! 📋");
+  }
+}
+
+/* ==================== POSTKARTEN-GENERATOR ==================== */
   .pc-preview-wrap { display: flex; justify-content: center; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin: 12px 0; }
   #pc-canvas { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.18); }
 
@@ -1286,6 +1504,24 @@
       <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;flex:1;" onclick="wrappedNav(-1)">←</button>
       <button class="btn" style="background:rgba(255,255,255,0.28);color:#fff;flex:1;" onclick="downloadWrappedCard()">⬇ PNG</button>
       <button class="btn" style="background:#f2d29b;color:#2c2520;flex:1;" onclick="wrappedNav(1)">→</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: AUSGABEN-RECHNER (ABRECHNUNG) -->
+<div id="settle-modal" class="modal-bg" onclick="closeModal('settle-modal')">
+  <div class="modal" style="max-width:560px;" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <div>
+        <h3 class="serif">🧮 Ausgaben-Abrechnung</h3>
+        <p id="settle-subtitle" style="font-size:12.5px;color:var(--muted);">Wer hat wie viel bezahlt & wer überweist wem?</p>
+      </div>
+      <button class="close-btn" onclick="closeModal('settle-modal')">×</button>
+    </div>
+    <div id="settle-body"></div>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+      <button type="button" class="btn btn-soft btn-sm" onclick="copySettlementText()">📋 Als Text kopieren</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('settle-modal')">Fertig</button>
     </div>
   </div>
 </div>
@@ -4019,8 +4255,12 @@ function renderTripExpensesHtml(t) {
   }).join("");
 
   return '<div class="trip-tool-section">' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-      '<h4 class="serif">💶 Ausgaben & Kostensplit</h4><span class="pill">Gesamt: ' + total.toFixed(2) + ' €</span>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+      '<h4 class="serif">💶 Ausgaben & Kostensplit</h4>' +
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+        '<button type="button" class="exp-calc-btn" onclick="openSettlement('' + t.id + '')" title="Ausgaben-Abrechnung öffnen">🧮 Abrechnen</button>' +
+        '<span class="pill">Gesamt: ' + total.toFixed(2) + ' €</span>' +
+      '</div>' +
     '</div>' +
     itemsHtml + summary +
     '<form onsubmit="addExpense(event,\'' + t.id + '\')" class="exp-form">' +
