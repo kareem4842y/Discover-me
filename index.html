@@ -911,6 +911,32 @@
   @media (max-width: 480px) {
     .album-open-pill { display: none; }
   }
+  .album-actions {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .album-add-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    font-size: 20px; font-weight: 600; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(194,109,79,0.28);
+    transition: transform 0.15s ease, background 0.15s ease;
+    flex-shrink: 0;
+  }
+  .album-add-btn:hover {
+    background: var(--accent-dark); transform: scale(1.08);
+  }
+  .album-empty-add {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 14px; margin: 10px 0 14px;
+    border-radius: 16px; border: 1.5px dashed var(--border);
+    background: var(--bg-alt); color: var(--muted);
+    font-size: 13px; font-weight: 700;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .album-empty-add:hover {
+    border-color: var(--accent); color: var(--accent);
+  }
   /* Bearbeiten-Vorschau horizontal scrollbar statt langes Grid nach unten */
   #f-photos-preview {
     display: flex; flex-wrap: nowrap; gap: 8px;
@@ -1248,6 +1274,7 @@
 </div>
 
 <div id="tooltip" class="map-tooltip"></div>
+<input id="quick-photo-input" type="file" accept="image/*,.heic,.heif,.heics,.heifs,.avif,.webp,.bmp,.tif,.tiff,.dng,.raw" multiple onchange="handleQuickPhotos(event)" style="display:none;">
 <div id="toast" class="toast"></div>
 
 <!-- MODAL: REISE HINZUFÜGEN / BEARBEITEN -->
@@ -3431,8 +3458,14 @@ function closeGallery() {
   closeModal("gallery-modal");
 }
 
-function renderCompactAlbumHtml(photos, onClickExpr, titleText) {
-  if (!photos || !photos.length) return '';
+function renderCompactAlbumHtml(photos, onClickExpr, titleText, addTripId) {
+  if (!photos || !photos.length) {
+    if (!addTripId) return '';
+    return '<button type="button" class="album-empty-add" onclick="quickUploadPhotos(\'' + addTripId + '\')">' +
+      '<span class="album-add-btn" style="width:26px;height:26px;font-size:16px;">＋</span>' +
+      '<span>Fotos direkt hinzufügen</span>' +
+    '</button>';
+  }
   var cnt = photos.length;
   var stackHtml = '';
   if (cnt >= 3) stackHtml += '<div class="album-layer l3"><img src="' + photos[2].src + '" alt=""></div>';
@@ -3446,6 +3479,9 @@ function renderCompactAlbumHtml(photos, onClickExpr, titleText) {
         (extra > 0 ? '<span class="album-more">+' + extra + '</span>' : '') +
       '</div>'
     : '';
+  var addBtn = addTripId
+    ? '<button type="button" class="album-add-btn" title="Weitere Fotos hochladen" aria-label="Weitere Fotos hochladen" onclick="event.stopPropagation();quickUploadPhotos(\'' + addTripId + '\')">＋</button>'
+    : '';
   return '<div class="album-card" onclick="' + onClickExpr + '" role="button" tabindex="0">' +
     '<div class="album-stack">' + stackHtml +
       '<span class="album-count-badge">' + cnt + '</span>' +
@@ -3455,7 +3491,10 @@ function renderCompactAlbumHtml(photos, onClickExpr, titleText) {
       '<div class="album-sub">' + cnt + ' ' + (cnt === 1 ? 'Foto' : 'Fotos') + ' · Tippen zum Öffnen</div>' +
       miniRow +
     '</div>' +
-    '<span class="album-open-pill">Öffnen →</span>' +
+    '<div class="album-actions">' +
+      addBtn +
+      '<span class="album-open-pill">Öffnen →</span>' +
+    '</div>' +
   '</div>';
 }
 
@@ -3463,7 +3502,14 @@ function openDetail(id) {
   var t = data.trips.find(function(x) { return x.id === id; });
   if (!t) return;
   var cat = data.categories.find(function(c) { return c.id === t.category; }) || { name: "Reise", color: "#c26d4f" };
-  var photosHtml = renderCompactAlbumHtml(t.photos, "openTripGallery('" + t.id + "',0)", "Fotoalbum");
+  var photosHtml = renderCompactAlbumHtml(t.photos, "openTripGallery('" + t.id + "',0)", "Fotoalbum", t.id) +
+    '<div id="detail-upload-progress" class="upload-progress">' +
+      '<div class="upload-progress-head">' +
+        '<span id="detail-upload-label">Fotos werden verarbeitet…</span>' +
+        '<span id="detail-upload-pct">0%</span>' +
+      '</div>' +
+      '<div class="upload-progress-track"><div id="detail-upload-fill" class="upload-progress-fill"></div></div>' +
+    '</div>';
   var qaKeys = Object.keys(t.journal || {});
   var qaHtml = qaKeys.length ? '<h4 class="serif" style="margin:12px 0 8px;">Reisetagebuch</h4><div style="display:grid;gap:8px;">' +
     qaKeys.map(function(k) { return '<div class="qa-card"><div class="qa-q">' + esc(JOURNAL_QUESTIONS[k] || "") + '</div><div class="qa-a">' + esc(t.journal[k]) + '</div></div>'; }).join("") + '</div>' : '';
@@ -3480,6 +3526,82 @@ function openDetail(id) {
     '<button class="btn btn-primary btn-sm" onclick="editTrip(\'' + t.id + '\')">Bearbeiten</button></div></div>';
   document.getElementById("detail-modal").classList.add("open");
 }
+var _quickUploadTripId = null;
+
+function quickUploadPhotos(tripId) {
+  _quickUploadTripId = tripId;
+  var inp = document.getElementById("quick-photo-input");
+  if (!inp) return;
+  inp.value = "";
+  inp.click();
+}
+
+function handleQuickPhotos(e) {
+  var files = Array.prototype.slice.call(e.target.files || []);
+  var tripId = _quickUploadTripId;
+  e.target.value = "";
+  if (!files.length || !tripId) return;
+
+  var trip = data.trips.find(function(x) { return x.id === tripId; });
+  if (!trip) return;
+  if (!Array.isArray(trip.photos)) trip.photos = [];
+
+  var total = files.length;
+  var done = 0;
+  var added = 0;
+
+  var wrap = document.getElementById("detail-upload-progress");
+  var fill = document.getElementById("detail-upload-fill");
+  var lbl = document.getElementById("detail-upload-label");
+  var pctEl = document.getElementById("detail-upload-pct");
+
+  function updateBar() {
+    if (!wrap || !fill || !lbl || !pctEl) return;
+    wrap.classList.add("active");
+    var pct = Math.min(100, Math.round((done / total) * 100));
+    fill.style.width = pct + "%";
+    pctEl.textContent = pct + "%";
+    lbl.textContent = done >= total
+      ? ("✓ " + added + (added === 1 ? " Foto hinzugefügt!" : " Fotos hinzugefügt!"))
+      : ("Fotos werden verarbeitet… (" + done + "/" + total + ")");
+  }
+
+  updateBar();
+
+  var jobs = files.map(function(file) {
+    return detectHeicByBytes(file)
+      .then(function(looksHeic) {
+        if (looksHeic) return convertHeicToJpegBlob(file).then(compressBlobToJpegDataUrl);
+        return compressBlobToJpegDataUrl(file).catch(function() {
+          return convertHeicToJpegBlob(file).then(compressBlobToJpegDataUrl);
+        });
+      })
+      .then(function(src) {
+        if (!src || src.indexOf("data:image/jpeg") !== 0) throw new Error("Format nicht lesbar");
+        trip.photos.push({ src: src, caption: "" });
+        added++;
+      })
+      .catch(function() {
+        toast("Bild konnte nicht geladen werden: " + (file.name || "unbekannt"));
+      })
+      .then(function() {
+        done++;
+        updateBar();
+      });
+  });
+
+  Promise.all(jobs).then(function() {
+    if (added > 0) {
+      saveData();
+      renderAllUI();
+      openDetail(tripId);
+      toast(added + (added === 1 ? " Foto direkt hinzugefügt! 📸" : " Fotos direkt hinzugefügt! 📸"));
+    } else if (wrap) {
+      setTimeout(function() { wrap.classList.remove("active"); }, 1200);
+    }
+  });
+}
+
 function editTrip(id) { var t = data.trips.find(function(x) { return x.id === id; }); closeModal("detail-modal"); if (t) openTripModal(t); }
 function deleteTrip(id) { data.trips = data.trips.filter(function(t) { return t.id !== id; }); saveData(); closeModal("detail-modal"); renderAllUI(); toast("Reise gelöscht"); }
 
