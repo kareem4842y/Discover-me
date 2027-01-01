@@ -1274,7 +1274,7 @@
 </div>
 
 <div id="tooltip" class="map-tooltip"></div>
-<input id="quick-photo-input" type="file" accept="image/*,.heic,.heif,.heics,.heifs,.avif,.webp,.bmp,.tif,.tiff,.dng,.raw" multiple onchange="handleQuickPhotos(event)" style="display:none;">
+<input id="quick-photo-input" type="file" accept="image/*" multiple onchange="handleQuickPhotos(event)" style="display:none;">
 <div id="toast" class="toast"></div>
 
 <!-- MODAL: REISE HINZUFÜGEN / BEARBEITEN -->
@@ -1311,7 +1311,7 @@
       <div class="field form-full"><label>Beschreibung / Notizen</label><textarea id="f-notes" class="textarea" rows="2"></textarea></div>
       <div class="field form-full">
         <label>Fotos hochladen (mit Bildunterschrift)</label>
-        <input id="f-photos" type="file" accept="image/*,.heic,.heif,.heics,.heifs,.avif,.webp,.bmp,.tif,.tiff,.dng,.raw" multiple onchange="handlePhotos(event)" class="input">
+        <input id="f-photos" type="file" accept="image/*" multiple onchange="handlePhotos(event)" class="input">
         <div id="upload-progress" class="upload-progress">
           <div class="upload-progress-head">
             <span id="upload-progress-label">Fotos werden verarbeitet…</span>
