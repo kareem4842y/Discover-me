@@ -178,13 +178,26 @@
   .pill { font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
 
   /* ==================== MAIN LAYOUT ==================== */
-  main { flex: 1; padding-bottom: 92px; }
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 0; }
   .view { display: none; }
   .view.active { display: block; }
+  #view-trips.active, #view-bucket.active, #view-profile.active { padding-bottom: 92px; }
   .container { max-width: 1200px; margin: 0 auto; padding: 14px 16px; }
 
+  /* Startseite / Karte: füllt den gesamten verfügbaren Bildschirm */
+  #view-map.active {
+    display: flex; flex-direction: column; flex: 1;
+    height: calc(100vh - 59px); height: calc(100dvh - 59px);
+    min-height: 420px; overflow: hidden;
+  }
+  #view-map .container {
+    max-width: 100%; width: 100%; flex: 1;
+    display: flex; flex-direction: column; min-height: 0;
+    padding: 8px 12px 12px;
+  }
+
   /* ==================== CATEGORY BAR ==================== */
-  .cat-bar { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
+  .cat-bar { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 8px; flex-shrink: 0; scrollbar-width: none; }
   .cat-bar::-webkit-scrollbar { display: none; }
   .chip {
     flex-shrink: 0; padding: 7px 13px; border-radius: 999px;
@@ -198,8 +211,8 @@
 
   /* ==================== MAP / GLOBE STAGE ==================== */
   .map-stage {
-    position: relative; width: 100%; height: 57vh; min-height: 340px; max-height: 600px;
-    border-radius: 22px; overflow: hidden; border: 1px solid var(--border);
+    position: relative; width: 100%; flex: 1; height: 100%; min-height: 0; max-height: none;
+    border-radius: 20px; overflow: hidden; border: 1px solid var(--border);
     background: radial-gradient(circle at 50% 45%, var(--ocean-a), var(--ocean-b));
     box-shadow: var(--shadow); touch-action: none; user-select: none;
   }
@@ -375,7 +388,14 @@
   @media (max-width: 780px) {
     .desktop-tabs, .top-nav .pill { display: none; }
     .bottom-nav { display: flex; }
-    .map-stage { height: 50vh; min-height: 315px; border-radius: 18px; }
+    #view-map.active {
+      height: calc(100vh - 59px); height: calc(100dvh - 59px);
+      min-height: 380px;
+    }
+    #view-map .container {
+      padding: 6px 8px calc(68px + env(safe-area-inset-bottom));
+    }
+    .map-stage { height: 100%; min-height: 0; border-radius: 18px; }
     .form-grid { grid-template-columns: 1fr; }
     .map-hint { display: none !important; }
   }
@@ -2677,12 +2697,12 @@ function getProjection() {
     return window.d3.geoOrthographic()
       .clipAngle(90)
       .precision(0.5)
-      .scale(Math.min(cw, ch) * 0.43 * cam.zoom)
+      .scale(Math.min(cw, ch) * 0.45 * cam.zoom)
       .translate([cw / 2, ch / 2])
       .rotate([-cam.rotLon, -cam.rotLat, 0]);
   }
   return window.d3.geoNaturalEarth1()
-    .scale(Math.min(cw / 5.4, ch / 2.7) * cam.zoom)
+    .scale(Math.min(cw / 5.0, ch / 2.55) * cam.zoom)
     .translate([cw / 2 + cam.panX, ch / 2 + 10 + cam.panY]);
 }
 
@@ -2697,7 +2717,7 @@ function projectRaw(lon, lat, proj) {
     return xy ? { x: xy[0], y: xy[1] } : null;
   }
   // Fallback before D3 loads: simple orthographic sphere coordinates
-  var r = Math.min(cw, ch) * 0.43 * cam.zoom;
+  var r = Math.min(cw, ch) * 0.45 * cam.zoom;
   var lr = lon * Math.PI / 180, pr = lat * Math.PI / 180;
   var l0r = cam.rotLon * Math.PI / 180, p0r = cam.rotLat * Math.PI / 180;
   if (Math.sin(p0r) * Math.sin(pr) + Math.cos(p0r) * Math.cos(pr) * Math.cos(lr - l0r) < 0) return null;
@@ -2745,7 +2765,7 @@ function drawWorld() {
   ctx.save();
   // Draw opaque globe sphere first so the canvas is NEVER blank
   if (prefs.proj === "globe") {
-    var r = Math.min(cw, ch) * 0.43 * cam.zoom;
+    var r = Math.min(cw, ch) * 0.45 * cam.zoom;
     var grad = ctx.createRadialGradient(cw / 2 - r * 0.25, ch / 2 - r * 0.25, r * 0.08, cw / 2, ch / 2, r);
     grad.addColorStop(0, oceanA);
     grad.addColorStop(0.75, oceanB);
@@ -2956,7 +2976,7 @@ function focusTrip(id) {
       cam.zoom = 4.5;
     } else {
       cam.zoom = 6.5;
-      var s = Math.min(cw / 5.4, ch / 2.7) * cam.zoom;
+      var s = Math.min(cw / 5.0, ch / 2.55) * cam.zoom;
       var p0 = window.d3 ? window.d3.geoNaturalEarth1().scale(s).translate([0, 0])([Number(t.lng), Number(t.lat)]) : [0, 0];
       cam.panX = -p0[0];
       cam.panY = -p0[1] - 10;
