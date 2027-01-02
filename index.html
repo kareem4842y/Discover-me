@@ -1032,6 +1032,78 @@
   .pc-preview-wrap { display: flex; justify-content: center; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin: 12px 0; }
   #pc-canvas { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.18); }
 
+
+  /* ==================== REISEGRUPPEN ==================== */
+  .group-section { margin-bottom: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .group-card {
+    background: var(--surface); border: 1.5px solid var(--border); border-radius: 18px;
+    overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .group-card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .group-head {
+    padding: 14px 16px; display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; background: linear-gradient(135deg, var(--surface), var(--bg-alt));
+    cursor: pointer;
+  }
+  .group-head-left { min-width: 0; flex: 1; }
+  .group-title { font-family: var(--font-serif); font-size: 19px; line-height: 1.25; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .group-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .group-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .group-total-pill {
+    font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    background: rgba(194,109,79,0.14); color: var(--accent-dark); border: 1px solid rgba(194,109,79,0.28);
+  }
+  html[data-theme="midnight"] .group-total-pill { color: #f2d29b; background: rgba(212,166,90,0.18); border-color: rgba(212,166,90,0.35); }
+  .group-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+  .group-body {
+    padding: 10px 14px 14px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 7px; background: var(--surface);
+  }
+  .group-trip-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 11px; border-radius: 12px; background: var(--bg-alt);
+    border: 1px solid var(--border); cursor: pointer; text-align: left; width: 100%;
+    transition: border-color 0.14s ease, transform 0.14s ease;
+  }
+  .group-trip-row:hover { border-color: var(--accent); transform: translateX(2px); }
+  .group-trip-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .group-trip-thumb {
+    width: 38px; height: 38px; border-radius: 9px; object-fit: cover; flex-shrink: 0;
+    background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 19px;
+    border: 1px solid var(--border);
+  }
+  .group-trip-info { min-width: 0; flex: 1; }
+  .group-trip-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .group-trip-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .group-trip-amt { font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .group-badge-inline {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    background: var(--bg-alt); border: 1px solid var(--border);
+    padding: 2px 8px; border-radius: 999px; margin-top: 2px; align-self: flex-start;
+  }
+  .group-pick-list {
+    display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto;
+    padding: 4px 2px; margin-top: 6px;
+  }
+  .group-pick-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 11px; border-radius: 12px; background: var(--bg-alt); border: 1px solid var(--border);
+    cursor: pointer; font-size: 13px;
+  }
+  .group-pick-item:hover { border-color: var(--accent); }
+  .group-pick-item input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+  .group-pick-preview {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(93,138,104,0.10); border: 1px solid rgba(93,138,104,0.32);
+    border-radius: 12px; padding: 9px 12px; font-size: 12.5px; margin-top: 10px;
+  }
+  .group-section-label {
+    font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); margin: 6px 0 8px; display: flex; align-items: center; justify-content: space-between;
+  }
+
 </style>
 </head>
 <body>
@@ -1145,7 +1217,10 @@
       <div class="container">
         <div class="section-head">
           <div><h2>Meine Reisen</h2><p>Chronologische Übersicht aller besuchten und geplanten Orte.</p></div>
-          <button class="btn btn-primary" onclick="openTripModal()">＋ Neue Reise</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-soft" onclick="openGroupModal()">🗂 Gruppe erstellen</button>
+            <button class="btn btn-primary" onclick="openTripModal()">＋ Neue Reise</button>
+          </div>
         </div>
         <div class="filter-row" style="margin-bottom:14px;">
           <input id="trips-search" class="input" style="flex:1;min-width:180px;" placeholder="Stadt, Land, Jahr, Titel suchen…" oninput="renderAllTrips()">
@@ -1153,6 +1228,8 @@
           <select id="trips-cat" class="select" onchange="renderAllTrips()"></select>
           <select id="trips-country" class="select" onchange="renderAllTrips()"></select>
         </div>
+        <div id="trip-groups-section" class="group-section"></div>
+        <div id="trips-grid-label" class="group-section-label" style="display:none;"><span>Alle einzelnen Reisen</span></div>
         <div id="trips-grid" class="grid"></div>
       </div>
     </section>
@@ -1395,6 +1472,39 @@
       <button class="btn" style="background:rgba(255,255,255,0.28);color:#fff;flex:1;" onclick="downloadWrappedCard()">⬇ PNG</button>
       <button class="btn" style="background:#f2d29b;color:#2c2520;flex:1;" onclick="wrappedNav(1)">→</button>
     </div>
+  </div>
+</div>
+
+
+<!-- MODAL: REISEGRUPPE ERSTELLEN / BEARBEITEN -->
+<div id="group-modal" class="modal-bg" onclick="closeModal('group-modal')">
+  <div class="modal" style="max-width:520px;" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <div>
+        <h3 id="group-modal-title" class="serif">Reisegruppe erstellen</h3>
+        <p style="font-size:12.5px;color:var(--muted);">Reisen bleiben einzeln erhalten – ihre Ausgaben werden zusammengezählt.</p>
+      </div>
+      <button class="close-btn" onclick="closeModal('group-modal')">×</button>
+    </div>
+    <form onsubmit="saveGroup(event)">
+      <input type="hidden" id="g-id">
+      <div class="field">
+        <label>Gruppenname *</label>
+        <input id="g-name" class="input" required placeholder="z. B. Wintertour 2026/27 (Budapest – Prag)">
+      </div>
+      <div class="field" style="margin-top:12px;">
+        <label>Reisen auswählen</label>
+        <div id="g-trip-list" class="group-pick-list"></div>
+      </div>
+      <div id="g-preview" class="group-pick-preview">
+        <span>0 Reisen ausgewählt</span>
+        <strong>Gesamt: 0,00 €</strong>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button type="button" class="btn btn-soft" onclick="closeModal('group-modal')">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Gruppe speichern</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -2160,7 +2270,8 @@ var OFFLINE_PLACES = [
 
 /* ==================== STATE ==================== */
 var prefs = { theme: "cream", proj: "globe", photoMode: true, showArcs: true };
-var data = { categories: [], trips: [], bucket: [] };
+var data = { categories: [], trips: [], bucket: [], groups: [] };
+var _expandedGroups = {};
 var activeCategory = "all";
 var tempPhotos = [];
 var wrappedSlides = [];
@@ -2263,6 +2374,7 @@ function applyLoadedData(p) {
   data.categories = Array.isArray(p.categories) && p.categories.length ? p.categories : DEFAULT_CATEGORIES.slice();
   data.trips = Array.isArray(p.trips) ? p.trips : [];
   data.bucket = Array.isArray(p.bucket) ? p.bucket : [];
+  data.groups = Array.isArray(p.groups) ? p.groups : [];
 }
 
 function loadData() {
@@ -2275,7 +2387,7 @@ function loadData() {
   if (lsData) {
     applyLoadedData(lsData);
   } else {
-    data = { categories: DEFAULT_CATEGORIES.slice(), trips: [], bucket: [] };
+    data = { categories: DEFAULT_CATEGORIES.slice(), trips: [], bucket: [], groups: [] };
   }
 
   // Danach aus IndexedDB laden (enthält alle hochgeladenen Fotos ohne 5-MB-Limit)
@@ -2295,7 +2407,8 @@ function saveData() {
   var snapshot = {
     categories: data.categories,
     trips: data.trips,
-    bucket: data.bucket
+    bucket: data.bucket,
+    groups: data.groups || []
   };
   // 1. Hauptspeicher: IndexedDB (unterstützt hunderte MB für Fotos)
   idbSet(KEY_USER, snapshot).catch(function() {
@@ -2965,6 +3078,7 @@ function tripCardHtml(t) {
     '</div><div class="trip-body">' +
     '<div class="trip-title">' + esc(t.title || t.city) + '</div>' +
     '<div class="trip-meta">' + getFlagByName(t.country) + ' ' + esc(t.city) + ', ' + esc(t.country) + ' · ' + fmtRange(t.startDate, t.endDate) + '</div>' +
+    getTripGroupBadgesHtml(t.id) +
     (t.notes ? '<div class="trip-desc">' + esc(t.notes) + '</div>' : '') +
     '<div class="trip-foot"><span style="font-size:11.5px;font-weight:700;color:var(--accent);">Details →</span>' +
     '<button type="button" class="btn btn-soft btn-sm" onclick="event.stopPropagation();focusTrip(\'' + t.id + '\')">Auf Karte zeigen</button></div></div></article>';
@@ -2993,7 +3107,287 @@ function renderAllTrips() {
     .filter(function(t) { return co === "all" || t.country === co; })
     .filter(function(t) { return !q || (t.title + " " + t.city + " " + t.country + " " + t.startDate + " " + t.notes).toLowerCase().indexOf(q) >= 0; })
     .sort(function(a, b) { return (b.startDate || "").localeCompare(a.startDate || ""); });
+  renderTripGroups();
+  var lbl = document.getElementById("trips-grid-label");
+  if (lbl) lbl.style.display = (data.groups && data.groups.length) ? "flex" : "none";
   document.getElementById("trips-grid").innerHTML = list.length ? list.map(tripCardHtml).join("") : '<div class="empty">Keine passenden Reisen gefunden.</div>';
+}
+
+
+/* ==================== REISEGRUPPEN (KOMBINIERTE AUSGABEN, EINZELNE REISEN) ==================== */
+function getTripExpenseTotal(t) {
+  if (!t || !Array.isArray(t.expenses)) return 0;
+  return t.expenses.reduce(function(sum, ex) { return sum + (Number(ex.amount) || 0); }, 0);
+}
+
+function getGroupTrips(g) {
+  if (!g || !Array.isArray(g.tripIds)) return [];
+  return g.tripIds
+    .map(function(id) { return data.trips.find(function(t) { return t.id === id; }); })
+    .filter(Boolean)
+    .sort(function(a, b) { return (a.startDate || "").localeCompare(b.startDate || ""); });
+}
+
+function getTripGroupBadgesHtml(tripId) {
+  if (!Array.isArray(data.groups) || !data.groups.length) return "";
+  var names = data.groups
+    .filter(function(g) { return Array.isArray(g.tripIds) && g.tripIds.indexOf(tripId) >= 0; })
+    .map(function(g) { return '<span class="group-badge-inline">🗂 ' + esc(g.name) + '</span>'; });
+  return names.length ? '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + names.join("") + '</div>' : "";
+}
+
+function toggleGroupExpand(id) {
+  _expandedGroups[id] = !_expandedGroups[id];
+  renderTripGroups();
+}
+
+function renderTripGroups() {
+  var wrap = document.getElementById("trip-groups-section");
+  if (!wrap) return;
+  var groups = Array.isArray(data.groups) ? data.groups : [];
+  if (!groups.length) {
+    wrap.innerHTML = "";
+    return;
+  }
+
+  var headerHtml = '<div class="group-section-label"><span>🗂 Reisegruppen (' + groups.length + ')</span><span style="font-weight:600;text-transform:none;letter-spacing:0;">Ausgaben zusammengerechnet · Reisen einzeln aufrufbar</span></div>';
+  var cardsHtml = groups.map(function(g) {
+    var gTrips = getGroupTrips(g);
+    var totalExp = gTrips.reduce(function(sum, t) { return sum + getTripExpenseTotal(t); }, 0);
+    var startDates = gTrips.map(function(t) { return t.startDate; }).filter(Boolean).sort();
+    var endDates = gTrips.map(function(t) { return t.endDate || t.startDate; }).filter(Boolean).sort();
+    var rangeTxt = startDates.length ? fmtRange(startDates[0], endDates[endDates.length - 1] !== startDates[0] ? endDates[endDates.length - 1] : "") : "";
+    var isOpen = !!_expandedGroups[g.id];
+
+    var rowsHtml = gTrips.length
+      ? gTrips.map(function(t) {
+          var cover = t.photos && t.photos[0] ? t.photos[0].src : null;
+          var tExp = getTripExpenseTotal(t);
+          return '<button type="button" class="group-trip-row" onclick="openDetail(\'' + t.id + '\')">' +
+            '<div class="group-trip-left">' +
+              (cover ? '<img src="' + cover + '" class="group-trip-thumb" alt="">' : '<div class="group-trip-thumb">' + getFlagByName(t.country) + '</div>') +
+              '<div class="group-trip-info">' +
+                '<div class="group-trip-title">' + esc(t.title || t.city) + '</div>' +
+                '<div class="group-trip-sub">' + esc(t.city) + ', ' + esc(t.country) + ' · ' + fmtRange(t.startDate, t.endDate) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="group-trip-amt">' + fmtEur(tExp) + '</span>' +
+          '</button>';
+        }).join("")
+      : '<div style="font-size:12.5px;color:var(--muted);padding:4px 2px;">Noch keine Reisen in dieser Gruppe.</div>';
+
+    return '<div class="group-card">' +
+      '<div class="group-head" onclick="toggleGroupExpand(\'' + g.id + '\')">' +
+        '<div class="group-head-left">' +
+          '<div class="group-title"><span>' + (isOpen ? "▾" : "▸") + '</span><span>' + esc(g.name) + '</span></div>' +
+          '<div class="group-meta">' + gTrips.length + ' ' + (gTrips.length === 1 ? "Reise" : "Reisen") + (rangeTxt ? ' · ' + rangeTxt : '') + '</div>' +
+          '<div class="group-stats">' +
+            '<span class="group-total-pill">Gesamt: ' + fmtEur(totalExp) + '</span>' +
+            (isOpen ? '' : '<span class="pill">' + gTrips.map(function(t) { return esc(t.city); }).join(" → ") + '</span>') +
+          '</div>' +
+        '</div>' +
+        '<div class="group-actions" onclick="event.stopPropagation()">' +
+          '<button type="button" class="exp-calc-btn" onclick="openGroupSettlement(\'' + g.id + '\')" title="Alle Ausgaben dieser Gruppe zusammen abrechnen">🧮 Abrechnen</button>' +
+          '<button type="button" class="btn btn-soft btn-sm" onclick="openGroupModal(\'' + g.id + '\')" title="Gruppe bearbeiten">✎</button>' +
+          '<button type="button" class="btn btn-danger btn-sm" onclick="deleteGroup(\'' + g.id + '\')" title="Nur Gruppe löschen (Reisen bleiben erhalten)">🗑</button>' +
+        '</div>' +
+      '</div>' +
+      (isOpen ? '<div class="group-body">' + rowsHtml + '</div>' : '') +
+    '</div>';
+  }).join("");
+
+  wrap.innerHTML = headerHtml + cardsHtml;
+}
+
+function openGroupModal(groupId) {
+  var existing = groupId ? (data.groups || []).find(function(g) { return g.id === groupId; }) : null;
+  document.getElementById("group-modal-title").textContent = existing ? "Reisegruppe bearbeiten" : "Reisegruppe erstellen";
+  document.getElementById("g-id").value = existing ? existing.id : "";
+  document.getElementById("g-name").value = existing ? existing.name : "";
+  var selectedSet = {};
+  if (existing && Array.isArray(existing.tripIds)) {
+    existing.tripIds.forEach(function(id) { selectedSet[id] = true; });
+  }
+
+  var sorted = data.trips.slice().sort(function(a, b) { return (a.startDate || "").localeCompare(b.startDate || ""); });
+  var listEl = document.getElementById("g-trip-list");
+  if (!sorted.length) {
+    listEl.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:12px 6px;text-align:center;">Noch keine Reisen vorhanden. Lege zuerst Reisen an.</div>';
+  } else {
+    listEl.innerHTML = sorted.map(function(t) {
+      var exp = getTripExpenseTotal(t);
+      return '<label class="group-pick-item">' +
+        '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">' +
+          '<input type="checkbox" value="' + esc(t.id) + '" ' + (selectedSet[t.id] ? "checked" : "") + ' onchange="updateGroupModalPreview()">' +
+          '<div style="min-width:0;">' +
+            '<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + getFlagByName(t.country) + ' ' + esc(t.title || t.city) + '</div>' +
+            '<div style="font-size:11.5px;color:var(--muted);">' + esc(t.city) + ' · ' + fmtRange(t.startDate, t.endDate) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<span style="font-size:12px;font-weight:700;white-space:nowrap;">' + fmtEur(exp) + '</span>' +
+      '</label>';
+    }).join("");
+  }
+  updateGroupModalPreview();
+  document.getElementById("group-modal").classList.add("open");
+}
+
+function updateGroupModalPreview() {
+  var checked = Array.prototype.slice.call(document.querySelectorAll('#g-trip-list input[type="checkbox"]:checked'));
+  var total = 0;
+  checked.forEach(function(cb) {
+    var t = data.trips.find(function(x) { return x.id === cb.value; });
+    if (t) total += getTripExpenseTotal(t);
+  });
+  var prev = document.getElementById("g-preview");
+  if (prev) {
+    prev.innerHTML = '<span>' + checked.length + ' ' + (checked.length === 1 ? "Reise" : "Reisen") + ' ausgewählt</span>' +
+      '<strong>Gesamt: ' + fmtEur(total) + '</strong>';
+  }
+}
+
+function saveGroup(e) {
+  e.preventDefault();
+  var name = document.getElementById("g-name").value.trim();
+  if (!name) return;
+  var id = document.getElementById("g-id").value;
+  var tripIds = Array.prototype.slice.call(document.querySelectorAll('#g-trip-list input[type="checkbox"]:checked')).map(function(cb) { return cb.value; });
+  if (!tripIds.length) {
+    toast("Bitte mindestens eine Reise auswählen.");
+    return;
+  }
+  if (!Array.isArray(data.groups)) data.groups = [];
+  if (id) {
+    var idx = data.groups.findIndex(function(g) { return g.id === id; });
+    if (idx >= 0) {
+      data.groups[idx].name = name;
+      data.groups[idx].tripIds = tripIds;
+    }
+    toast("Gruppe aktualisiert");
+  } else {
+    var newId = "grp-" + Date.now();
+    data.groups.unshift({ id: newId, name: name, tripIds: tripIds });
+    _expandedGroups[newId] = true;
+    toast("Gruppe „" + name + "“ erstellt");
+  }
+  saveData();
+  closeModal("group-modal");
+  renderAllTrips();
+}
+
+function deleteGroup(id) {
+  if (!Array.isArray(data.groups)) return;
+  data.groups = data.groups.filter(function(g) { return g.id !== id; });
+  delete _expandedGroups[id];
+  saveData();
+  renderAllTrips();
+  toast("Gruppe entfernt (Reisen bleiben einzeln erhalten)");
+}
+
+function openGroupSettlement(groupId) {
+  var g = (data.groups || []).find(function(x) { return x.id === groupId; });
+  if (!g) return;
+  var gTrips = getGroupTrips(g);
+  var combined = [];
+  gTrips.forEach(function(t) {
+    (t.expenses || []).forEach(function(ex) {
+      combined.push({
+        desc: "[" + (t.city || t.title || "Reise") + "] " + (ex.desc || "Ausgabe"),
+        amount: ex.amount,
+        paidBy: ex.paidBy
+      });
+    });
+  });
+
+  var sub = document.getElementById("settle-subtitle");
+  if (sub) sub.textContent = "Gruppe: " + g.name + " · " + gTrips.length + " Reisen · " + combined.length + (combined.length === 1 ? " Eintrag" : " Einträge");
+
+  var body = document.getElementById("settle-body");
+  if (!combined.length) {
+    _lastSettleText = "";
+    body.innerHTML = '<div class="empty" style="padding:26px 16px;">In den Reisen dieser Gruppe sind noch keine Ausgaben eingetragen.</div>';
+    document.getElementById("settle-modal").classList.add("open");
+    return;
+  }
+
+  var res = computeSettlement(combined);
+  var kpiHtml =
+    '<div class="settle-kpi">' +
+      '<div class="settle-kpi-box"><div class="settle-kpi-lbl">Gesamtausgaben</div><div class="settle-kpi-val">' + fmtEur(res.total) + '</div></div>' +
+      '<div class="settle-kpi-box"><div class="settle-kpi-lbl">Personen</div><div class="settle-kpi-val">' + res.count + '</div></div>' +
+      '<div class="settle-kpi-box"><div class="settle-kpi-lbl">Pro Person</div><div class="settle-kpi-val">' + fmtEur(res.share) + '</div></div>' +
+    '</div>';
+
+  var transfersHtml = "";
+  if (res.count <= 1) {
+    transfersHtml = '<div class="settle-transfers" style="text-align:center;font-size:13px;">' +
+      'Alle Ausgaben wurden bisher von <strong>' + esc(res.people[0].name) + '</strong> bezahlt – es sind keine Überweisungen nötig.' +
+      '</div>';
+  } else if (!res.transfers.length) {
+    transfersHtml = '<div class="settle-transfers" style="text-align:center;font-size:13.5px;font-weight:700;">' +
+      '✅ Perfekt! Alle sind bereits komplett ausgeglichen.' +
+      '</div>';
+  } else {
+    transfersHtml = '<div class="settle-transfers">' +
+      '<div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sage);">So ist alles wieder gleich</div>' +
+      res.transfers.map(function(tr) {
+        return '<div class="settle-transfer-row">' +
+          '<span><strong>' + esc(tr.from) + '</strong> → <strong>' + esc(tr.to) + '</strong></span>' +
+          '<span class="settle-transfer-amt">' + fmtEur(tr.amount) + '</span>' +
+        '</div>';
+      }).join("") +
+    '</div>';
+  }
+
+  var breakdownHtml = '<h4 class="serif" style="margin:14px 0 8px;font-size:17px;">Summe pro Reise</h4>' +
+    '<div class="settle-person-card">' +
+      gTrips.map(function(t) {
+        return '<div class="settle-line"><span>' + getFlagByName(t.country) + ' ' + esc(t.title || t.city) + '</span><strong>' + fmtEur(getTripExpenseTotal(t)) + '</strong></div>';
+      }).join("") +
+    '</div>';
+
+  var peopleHtml = '<h4 class="serif" style="margin:14px 0 8px;font-size:17px;">Einzelrechnung pro Person</h4>' +
+    res.people.map(function(p) {
+      var bal = Math.round(p.balance * 100) / 100;
+      var pillCls = bal > 0.005 ? "plus" : (bal < -0.005 ? "minus" : "even");
+      var pillTxt = bal > 0.005
+        ? ("+" + fmtEur(bal) + " überbezahlt")
+        : (bal < -0.005 ? ("-" + fmtEur(-bal) + " offen") : "Ausgeglichen");
+      var lines = p.items.map(function(it) {
+        return '<div class="settle-line"><span>' + esc(it.desc) + '</span><span>' + fmtEur(it.amount) + '</span></div>';
+      }).join("");
+      return '<div class="settle-person-card">' +
+        '<div class="settle-person-head">' +
+          '<span class="settle-person-name">' + esc(p.name) + '</span>' +
+          '<span class="settle-pill ' + pillCls + '">' + pillTxt + '</span>' +
+        '</div>' +
+        lines +
+        '<div class="settle-person-foot"><span>Bezahlt (Soll: ' + fmtEur(res.share) + ')</span><span>' + fmtEur(p.paid) + '</span></div>' +
+      '</div>';
+    }).join("");
+
+  body.innerHTML = kpiHtml + transfersHtml + breakdownHtml + peopleHtml;
+
+  var txt = ["Gruppen-Abrechnung: " + g.name,
+    "Gesamt: " + fmtEur(res.total) + " | " + res.count + " Personen | Pro Person: " + fmtEur(res.share),
+    ""];
+  gTrips.forEach(function(t) {
+    txt.push("• " + (t.title || t.city) + ": " + fmtEur(getTripExpenseTotal(t)));
+  });
+  txt.push("");
+  res.people.forEach(function(p) {
+    var bal = Math.round(p.balance * 100) / 100;
+    var status = bal > 0.005 ? ("bekommt " + fmtEur(bal)) : (bal < -0.005 ? ("schuldet " + fmtEur(-bal)) : "ausgeglichen");
+    txt.push("• " + p.name + ": " + fmtEur(p.paid) + " gezahlt (" + status + ")");
+  });
+  if (res.transfers.length) {
+    txt.push("", "Überweisungen:");
+    res.transfers.forEach(function(tr) {
+      txt.push("→ " + tr.from + " überweist " + fmtEur(tr.amount) + " an " + tr.to);
+    });
+  }
+  _lastSettleText = txt.join("\n");
+  document.getElementById("settle-modal").classList.add("open");
 }
 
 /* ==================== AUTOCOMPLETE & TRIP MODAL ==================== */
@@ -3674,7 +4068,13 @@ function handleQuickPhotos(e) {
 }
 
 function editTrip(id) { var t = data.trips.find(function(x) { return x.id === id; }); closeModal("detail-modal"); if (t) openTripModal(t); }
-function deleteTrip(id) { data.trips = data.trips.filter(function(t) { return t.id !== id; }); saveData(); closeModal("detail-modal"); renderAllUI(); toast("Reise gelöscht"); }
+function deleteTrip(id) {
+  data.trips = data.trips.filter(function(t) { return t.id !== id; });
+  if (Array.isArray(data.groups)) {
+    data.groups.forEach(function(g) { g.tripIds = (g.tripIds || []).filter(function(tid) { return tid !== id; }); });
+  }
+  saveData(); closeModal("detail-modal"); renderAllUI(); toast("Reise gelöscht");
+}
 
 /* ==================== BUCKET LIST ==================== */
 function addBucket(e) {
@@ -4115,6 +4515,7 @@ function importBackup(e) {
       if (Array.isArray(p.categories) && p.categories.length) data.categories = p.categories;
       if (Array.isArray(p.trips)) data.trips = p.trips;
       if (Array.isArray(p.bucket)) data.bucket = p.bucket;
+      if (Array.isArray(p.groups)) data.groups = p.groups;
       saveData(); renderAllUI(); toast("Backup importiert");
     } catch (err) { toast("Ungültige Datei"); }
   };
