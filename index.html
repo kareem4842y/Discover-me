@@ -852,6 +852,29 @@
   #gallery-modal.mode-grid #gallery-caption,
   #gallery-modal.mode-grid #gallery-thumbs,
   #gallery-modal.mode-grid #gallery-back-btn { display: none; }
+  #gallery-modal.mode-grid #gallery-cover-btn { display: none; }
+  .gallery-cover-btn {
+    background: rgba(255,255,255,0.14); color: #fff;
+    border: 1px solid rgba(255,255,255,0.22); border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; font-weight: 700;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .gallery-cover-btn:hover { background: rgba(255,255,255,0.24); }
+  .gallery-cover-btn.is-cover {
+    background: #f2d29b; color: #2c2520; border-color: #f2d29b;
+  }
+  .gallery-grid-cover-badge {
+    position: absolute; top: 6px; left: 6px; z-index: 2;
+    background: #f2d29b; color: #2c2520;
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+  .photo-cover-btn {
+    position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%;
+    background: rgba(0,0,0,0.68); color: #fff; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .photo-cover-btn.is-cover { background: #f2d29b; color: #2c2520; }
   #gallery-modal.mode-single #gallery-grid-view { display: none; }
   @media (max-width: 560px) {
     .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 7px; }
@@ -1502,7 +1525,10 @@
           <div id="gallery-counter" style="font-size:12px;opacity:0.78;">1 / 1</div>
         </div>
       </div>
-      <button type="button" class="close-btn" style="background:rgba(255,255,255,0.16);color:#fff;" onclick="closeGallery()">×</button>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        <button id="gallery-cover-btn" type="button" class="gallery-cover-btn" onclick="setGalleryPhotoAsCover()" title="Als Anzeigebild (Titelbild) festlegen">☆ Als Titelbild</button>
+        <button type="button" class="close-btn" style="background:rgba(255,255,255,0.16);color:#fff;" onclick="closeGallery()">×</button>
+      </div>
     </div>
     <div id="gallery-grid-view" class="gallery-grid-wrap">
       <div id="gallery-grid" class="gallery-grid"></div>
@@ -3293,7 +3319,9 @@ function handlePhotos(e) {
 
 function renderPhotoPreviews() {
   document.getElementById("f-photos-preview").innerHTML = tempPhotos.map(function(p, i) {
+    var isCover = (i === 0);
     return '<div class="photo-item"><img src="' + p.src + '">' +
+      '<button type="button" class="photo-cover-btn' + (isCover ? ' is-cover' : '') + '" title="' + (isCover ? 'Aktuelles Anzeigebild' : 'Als Anzeigebild festlegen') + '" onclick="setTempPhotoAsCover(' + i + ')">' + (isCover ? '★' : '☆') + '</button>' +
       '<button type="button" class="photo-del" onclick="tempPhotos.splice(' + i + ',1);renderPhotoPreviews()">×</button>' +
       '<input value="' + esc(p.caption) + '" placeholder="Bildunterschrift…" oninput="tempPhotos[' + i + '].caption=this.value"></div>';
   }).join("");
@@ -3346,7 +3374,7 @@ function saveTrip(e) {
 }
 
 /* ==================== FOTO-GALERIE (RASTER + LIGHTBOX) ==================== */
-var _galPhotos = [], _galIdx = 0, _galBound = false, _galMode = "grid";
+var _galPhotos = [], _galIdx = 0, _galBound = false, _galMode = "grid", _galTripId = null;
 
 function bindGalleryEvents() {
   if (_galBound) return;
@@ -3378,10 +3406,11 @@ function bindGalleryEvents() {
   });
 }
 
-function openGallery(photos, startIdx, title, openSingle) {
+function openGallery(photos, startIdx, title, openSingle, tripId) {
   if (!photos || !photos.length) return;
   bindGalleryEvents();
   _galPhotos = photos;
+  _galTripId = tripId || null;
   _galIdx = Math.max(0, Math.min(startIdx || 0, photos.length - 1));
   document.getElementById("gallery-title").textContent = title || "Galerie";
   document.getElementById("gallery-modal").classList.add("open");
@@ -3401,6 +3430,7 @@ function showGalleryGrid() {
   var grid = document.getElementById("gallery-grid");
   grid.innerHTML = _galPhotos.map(function(item, i) {
     return '<button type="button" class="gallery-grid-item" onclick="openGallerySingle(' + i + ')" aria-label="Foto ' + (i + 1) + ' öffnen">' +
+      ((_galTripId && i === 0) ? '<span class="gallery-grid-cover-badge">★ Titelbild</span>' : '') +
       '<img src="' + item.src + '" alt="' + esc(item.caption || "") + '">' +
       (item.caption ? '<span class="gallery-grid-cap">' + esc(item.caption) + '</span>' : '') +
       '</button>';
@@ -3420,7 +3450,7 @@ function openGallerySingle(idx) {
 function openTripGallery(tripId, startIdx) {
   var t = data.trips.find(function(x) { return x.id === tripId; });
   if (!t || !t.photos || !t.photos.length) return;
-  openGallery(t.photos, startIdx || 0, t.title || t.city, false);
+  openGallery(t.photos, startIdx || 0, t.title || t.city, false, t.id);
 }
 
 function openCountryGallery(countryName, startIdx) {
@@ -3440,6 +3470,17 @@ function renderGallery() {
   document.getElementById("gallery-img").src = p.src;
   document.getElementById("gallery-counter").textContent = (_galIdx + 1) + " / " + _galPhotos.length;
   document.getElementById("gallery-caption").textContent = p.caption ? "„" + p.caption + "“" : "";
+  var coverBtn = document.getElementById("gallery-cover-btn");
+  if (coverBtn) {
+    if (_galTripId) {
+      coverBtn.style.display = "inline-flex";
+      var isCover = (_galIdx === 0);
+      coverBtn.classList.toggle("is-cover", isCover);
+      coverBtn.textContent = isCover ? "★ Titelbild" : "☆ Als Titelbild";
+    } else {
+      coverBtn.style.display = "none";
+    }
+  }
   var thumbs = document.getElementById("gallery-thumbs");
   thumbs.innerHTML = _galPhotos.length > 1
     ? _galPhotos.map(function(item, i) {
@@ -3452,6 +3493,36 @@ function galleryNav(d) {
   if (!_galPhotos.length) return;
   _galIdx = (_galIdx + d + _galPhotos.length) % _galPhotos.length;
   renderGallery();
+}
+
+function setGalleryPhotoAsCover() {
+  if (!_galTripId || !_galPhotos.length || _galIdx < 0 || _galIdx >= _galPhotos.length) return;
+  var t = data.trips.find(function(x) { return x.id === _galTripId; });
+  if (!t || !Array.isArray(t.photos) || _galIdx >= t.photos.length) return;
+  if (_galIdx === 0) {
+    toast("Das ist bereits das Anzeigebild ★");
+    return;
+  }
+  var chosen = t.photos.splice(_galIdx, 1)[0];
+  t.photos.unshift(chosen);
+  _galPhotos = t.photos;
+  _galIdx = 0;
+  saveData();
+  renderAllUI();
+  var detailModal = document.getElementById("detail-modal");
+  if (detailModal && detailModal.classList.contains("open")) {
+    openDetail(_galTripId);
+  }
+  renderGallery();
+  toast("Anzeigebild aktualisiert ★");
+}
+
+function setTempPhotoAsCover(i) {
+  if (i <= 0 || i >= tempPhotos.length) return;
+  var chosen = tempPhotos.splice(i, 1)[0];
+  tempPhotos.unshift(chosen);
+  renderPhotoPreviews();
+  toast("Als Anzeigebild gesetzt ★");
 }
 
 function closeGallery() {
