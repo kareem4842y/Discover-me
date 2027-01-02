@@ -1221,17 +1221,7 @@
           </div>
         </div>
 
-        <div class="section-head">
-          <div>
-            <h2 id="map-list-title">Reisen in dieser Ansicht</h2>
-            <p>Klicke auf ein Land für das Länderprofil oder auf eine Karte für dein Reisetagebuch.</p>
-          </div>
-          <div class="filter-row">
-            <input id="map-search" class="input" placeholder="Suchen…" oninput="renderMapList()" style="width:145px;">
-            <select id="map-year" class="select" onchange="renderMapList()"></select>
-          </div>
-        </div>
-        <div id="map-grid" class="grid"></div>
+
       </div>
     </section>
 
@@ -3099,7 +3089,8 @@ function populateYearsAndCountries() {
   });
   var years = Object.keys(yMap).sort().reverse();
   var yHtml = '<option value="all">Alle Jahre</option>' + years.map(function(y) { return '<option value="' + y + '">' + y + '</option>'; }).join("");
-  document.getElementById("map-year").innerHTML = yHtml;
+  var mapYear = document.getElementById("map-year");
+  if (mapYear) mapYear.innerHTML = yHtml;
   document.getElementById("trips-year").innerHTML = yHtml;
 
   var cs = Object.keys(cMap).sort();
@@ -3125,6 +3116,8 @@ function tripCardHtml(t) {
 }
 
 function renderMapList() {
+  var grid = document.getElementById("map-grid");
+  if (!grid) return;
   var catObj = data.categories.find(function(c) { return c.id === activeCategory; });
   document.getElementById("map-list-title").textContent = catObj ? "Reisen: " + catObj.name : "Reisen in dieser Ansicht";
   var q = (document.getElementById("map-search").value || "").toLowerCase();
@@ -3133,7 +3126,7 @@ function renderMapList() {
     .filter(function(t) { return y === "all" || (t.startDate || "").indexOf(y) === 0; })
     .filter(function(t) { return !q || (t.title + " " + t.city + " " + t.country + " " + t.notes).toLowerCase().indexOf(q) >= 0; })
     .sort(function(a, b) { return (b.startDate || "").localeCompare(a.startDate || ""); });
-  document.getElementById("map-grid").innerHTML = list.length ? list.map(tripCardHtml).join("") : '<div class="empty">Noch keine Reisen in dieser Ansicht.</div>';
+  grid.innerHTML = list.length ? list.map(tripCardHtml).join("") : '<div class="empty">Noch keine Reisen in dieser Ansicht.</div>';
 }
 
 function renderAllTrips() {
