@@ -1033,6 +1033,29 @@
   #pc-canvas { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.18); }
 
 
+  /* ==================== REISEN ANSICHTS-UMSCHALTER ==================== */
+  .trip-view-toggle {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px; border-radius: 12px; background: var(--bg-alt);
+    border: 1.5px solid var(--border); flex-shrink: 0;
+  }
+  .trip-view-btn {
+    border: none; background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 12.5px; font-weight: 700;
+    padding: 7px 12px; border-radius: 9px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    white-space: nowrap;
+  }
+  .trip-view-btn:hover { color: var(--text); }
+  .trip-view-btn.active {
+    background: var(--surface); color: var(--accent-dark);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  html[data-theme="midnight"] .trip-view-btn.active {
+    color: #f2d29b; background: rgba(255,255,255,0.08);
+  }
+
   /* ==================== REISEGRUPPEN ==================== */
   .group-section { margin-bottom: 18px; display: flex; flex-direction: column; gap: 12px; }
   .group-card {
@@ -1228,8 +1251,15 @@
           <select id="trips-cat" class="select" onchange="renderAllTrips()"></select>
           <select id="trips-country" class="select" onchange="renderAllTrips()"></select>
         </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <div class="trip-view-toggle" role="tablist" aria-label="Ansichtsmodus">
+            <button type="button" id="trip-view-btn-single" class="trip-view-btn active" onclick="setTripViewMode('single')" role="tab" aria-selected="true">📄 Einzelansicht</button>
+            <button type="button" id="trip-view-btn-group" class="trip-view-btn" onclick="setTripViewMode('group')" role="tab" aria-selected="false">🗂 Gruppenansicht</button>
+          </div>
+          <span id="trip-view-hint" style="font-size:12px;color:var(--muted);"></span>
+        </div>
         <div id="trip-groups-section" class="group-section"></div>
-        <div id="trips-grid-label" class="group-section-label" style="display:none;"><span>Alle einzelnen Reisen</span></div>
+        <div id="trips-grid-label" class="group-section-label" style="display:none;"><span>Reisen ohne Gruppe</span></div>
         <div id="trips-grid" class="grid"></div>
       </div>
     </section>
@@ -2272,6 +2302,16 @@ var OFFLINE_PLACES = [
 var prefs = { theme: "cream", proj: "globe", photoMode: true, showArcs: true };
 var data = { categories: [], trips: [], bucket: [], groups: [] };
 var _expandedGroups = {};
+var _tripViewMode = (function() {
+  try { return localStorage.getItem("sdm_trips_view_mode") === "group" ? "group" : "single"; }
+  catch (e) { return "single"; }
+})();
+
+function setTripViewMode(mode) {
+  _tripViewMode = mode === "group" ? "group" : "single";
+  try { localStorage.setItem("sdm_trips_view_mode", _tripViewMode); } catch (e) {}
+  renderAllTrips();
+}
 var activeCategory = "all";
 var tempPhotos = [];
 var wrappedSlides = [];
@@ -3107,10 +3147,48 @@ function renderAllTrips() {
     .filter(function(t) { return co === "all" || t.country === co; })
     .filter(function(t) { return !q || (t.title + " " + t.city + " " + t.country + " " + t.startDate + " " + t.notes).toLowerCase().indexOf(q) >= 0; })
     .sort(function(a, b) { return (b.startDate || "").localeCompare(a.startDate || ""); });
-  renderTripGroups();
+
+  var btnSingle = document.getElementById("trip-view-btn-single");
+  var btnGroup = document.getElementById("trip-view-btn-group");
+  var hint = document.getElementById("trip-view-hint");
+  var grpSection = document.getElementById("trip-groups-section");
   var lbl = document.getElementById("trips-grid-label");
-  if (lbl) lbl.style.display = (data.groups && data.groups.length) ? "flex" : "none";
-  document.getElementById("trips-grid").innerHTML = list.length ? list.map(tripCardHtml).join("") : '<div class="empty">Keine passenden Reisen gefunden.</div>';
+  var grid = document.getElementById("trips-grid");
+  var groups = Array.isArray(data.groups) ? data.groups : [];
+
+  if (btnSingle && btnGroup) {
+    var isGroup = _tripViewMode === "group";
+    btnSingle.classList.toggle("active", !isGroup);
+    btnSingle.setAttribute("aria-selected", String(!isGroup));
+    btnGroup.classList.toggle("active", isGroup);
+    btnGroup.setAttribute("aria-selected", String(isGroup));
+  }
+
+  if (_tripViewMode === "group") {
+    if (grpSection) grpSection.style.display = "flex";
+    renderTripGroups();
+    var groupedIds = {};
+    groups.forEach(function(g) {
+      if (Array.isArray(g.tripIds)) {
+        g.tripIds.forEach(function(id) { groupedIds[id] = true; });
+      }
+    });
+    var ungrouped = list.filter(function(t) { return !groupedIds[t.id]; });
+    if (hint) {
+      hint.textContent = groups.length + " " + (groups.length === 1 ? "Gruppe" : "Gruppen") + (ungrouped.length ? " · " + ungrouped.length + " ohne Gruppe" : "");
+    }
+    if (lbl) lbl.style.display = (groups.length && ungrouped.length) ? "flex" : "none";
+    if (grid) {
+      grid.innerHTML = ungrouped.length
+        ? ungrouped.map(tripCardHtml).join("")
+        : (groups.length ? "" : '<div class="empty">Noch keine Reisegruppen vorhanden.<br><button class="btn btn-soft" style="margin-top:10px;" onclick="openGroupModal()">🗂 Erste Gruppe erstellen</button></div>');
+    }
+  } else {
+    if (grpSection) { grpSection.style.display = "none"; grpSection.innerHTML = ""; }
+    if (lbl) lbl.style.display = "none";
+    if (hint) hint.textContent = list.length + " " + (list.length === 1 ? "Reise" : "Reisen");
+    if (grid) grid.innerHTML = list.length ? list.map(tripCardHtml).join("") : '<div class="empty">Keine passenden Reisen gefunden.</div>';
+  }
 }
 
 
@@ -3146,7 +3224,7 @@ function renderTripGroups() {
   if (!wrap) return;
   var groups = Array.isArray(data.groups) ? data.groups : [];
   if (!groups.length) {
-    wrap.innerHTML = "";
+    wrap.innerHTML = '<div class="empty">Noch keine Reisegruppen erstellt. Erstelle eine Gruppe, um Ausgaben mehrerer Reisen zusammenzurechnen.</div>';
     return;
   }
 
@@ -3268,6 +3346,8 @@ function saveGroup(e) {
     var newId = "grp-" + Date.now();
     data.groups.unshift({ id: newId, name: name, tripIds: tripIds });
     _expandedGroups[newId] = true;
+    _tripViewMode = "group";
+    try { localStorage.setItem("sdm_trips_view_mode", "group"); } catch (err) {}
     toast("Gruppe „" + name + "“ erstellt");
   }
   saveData();
