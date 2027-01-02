@@ -1019,6 +1019,18 @@
     background: rgba(93,138,104,0.10); border: 1.5px solid rgba(93,138,104,0.35);
     border-radius: 16px; padding: 12px 14px; margin: 14px 0;
   }
+  .detail-more-wrap { position: relative; display: inline-block; }
+  .detail-more-menu {
+    position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.18); padding: 6px; min-width: 170px;
+    display: none; flex-direction: column; gap: 4px;
+  }
+  .detail-more-menu.open { display: flex; }
+  .detail-more-menu .btn { width: 100%; justify-content: flex-start; }
+  .settle-transfer-row.settled { opacity: 0.55; text-decoration: line-through; }
+  .settle-transfer-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; min-width: 0; }
+  .settle-transfer-check input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--sage); flex-shrink: 0; }
   .settle-transfer-row {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 8px 10px; background: var(--surface); border-radius: 11px; margin-top: 8px;
@@ -1268,6 +1280,13 @@
           <select id="trips-year" class="select" onchange="renderAllTrips()"></select>
           <select id="trips-cat" class="select" onchange="renderAllTrips()"></select>
           <select id="trips-country" class="select" onchange="renderAllTrips()"></select>
+          <select id="trips-status" class="select" onchange="renderAllTrips()">
+            <option value="all">Alle Status</option>
+            <option value="visited">Besucht</option>
+            <option value="favorite">Lieblingsort</option>
+            <option value="planned">Geplant</option>
+            <option value="revisit">Erneut besuchen</option>
+          </select>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
           <div class="trip-view-toggle" role="tablist" aria-label="Ansichtsmodus">
@@ -1376,6 +1395,10 @@
           <div class="setting-row" style="flex-wrap:wrap;">
             <div><div style="font-weight:700;font-size:14px;">Eigene GeoJSON / TopoJSON-Karte</div><div style="font-size:12px;color:var(--muted);">Importiere lokal gespeicherte Ländergrenzen für 100 % Offline</div></div>
             <label class="btn btn-soft btn-sm" style="cursor:pointer;">🗺 Datei importieren<input type="file" accept=".json,.geojson,.topojson,application/json" onchange="importGeoFile(event)" style="display:none;"></label>
+          </div>
+          <div class="setting-row">
+            <div><div style="font-weight:700;font-size:14px;">Start-Animation (Splash-Screen)</div><div style="font-size:12px;color:var(--muted);">Beim App-Start die kurze Globus-Animation anzeigen</div></div>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;font-weight:700;"><input id="pref-splash" type="checkbox" onchange="toggleSplashPref(this.checked)"> Aktiv</label>
           </div>
           <div class="setting-row" style="flex-wrap:wrap;">
             <div><div style="font-weight:700;font-size:14px;">Heimatort (für Distanz-Statistik)</div><div id="homebase-desc" style="font-size:12px;color:var(--muted);">Basis für „Weitestes Ziel“ & Entfernungen</div></div>
@@ -1491,7 +1514,7 @@
 </div>
 
 <!-- MODAL: REISE-DETAIL -->
-<div id="detail-modal" class="modal-bg" onclick="if(event.target===this)closeModal('detail-modal')"><div class="modal" id="detail-body"></div></div>
+<div id="detail-modal" class="modal-bg" onclick="if(event.target===this)closeModal('detail-modal');var m=document.getElementById('detail-more-menu');if(m)m.classList.remove('open');"><div class="modal" id="detail-body" onclick="var m=document.getElementById('detail-more-menu');if(m)m.classList.remove('open');"></div></div>
 
 <!-- MODAL: LÄNDER-DETAIL -->
 <div id="country-modal" class="modal-bg" onclick="if(event.target===this)closeModal('country-modal')"><div class="modal" id="country-body"></div></div>
@@ -2324,7 +2347,7 @@ var OFFLINE_PLACES = [
 ];
 
 /* ==================== STATE ==================== */
-var prefs = { theme: "cream", proj: "globe", photoMode: true, showArcs: true, homebase: null, lastBackup: null };
+var prefs = { theme: "cream", proj: "globe", photoMode: true, showArcs: true, showSplash: true, homebase: null, lastBackup: null };
 var _pendingBucketId = null;
 var _rafDraw = null;
 var _undoAction = null;
@@ -2633,7 +2656,7 @@ function switchTab(tab) {
     btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
   });
   if (tab === "map") {
-    requestAnimationFrame(function() { resizeCanvas(); drawWorld(); renderMapList(); });
+    requestAnimationFrame(function() { resizeCanvas(); drawWorld(); });
   } else if (tab === "trips") { renderAllTrips(); }
   else if (tab === "bucket") { renderBucket(); }
   else if (tab === "profile") { renderProfile(); }
@@ -2670,7 +2693,7 @@ function renderCategories() {
   document.getElementById("f-cat").innerHTML = opts;
   document.getElementById("trips-cat").innerHTML = '<option value="all">Alle Kategorien</option>' + opts;
 }
-function setCat(id) { activeCategory = id; renderCategories(); drawWorld(); renderMapList(); }
+function setCat(id) { activeCategory = id; renderCategories(); drawWorld(); }
 function openCatModal() { renderCatManager(); document.getElementById("cat-modal").classList.add("open"); }
 function renderCatManager() {
   document.getElementById("cat-manage-list").innerHTML = data.categories.map(function(c) {
@@ -3181,17 +3204,17 @@ function tripCardHtml(t) {
     '<button type="button" class="btn btn-soft btn-sm" onclick="event.stopPropagation();focusTrip(\'' + t.id + '\')">Auf Karte zeigen</button></div></div></article>';
 }
 
-function renderMapList() {}
-
 function renderAllTrips() {
   var q = (document.getElementById("trips-search").value || "").toLowerCase();
   var y = document.getElementById("trips-year").value || "all";
   var c = document.getElementById("trips-cat").value || "all";
   var co = document.getElementById("trips-country").value || "all";
+  var stf = (document.getElementById("trips-status") && document.getElementById("trips-status").value) || "all";
   var list = data.trips
     .filter(function(t) { return y === "all" || (t.startDate || "").indexOf(y) === 0; })
     .filter(function(t) { return c === "all" || t.category === c; })
     .filter(function(t) { return co === "all" || t.country === co; })
+    .filter(function(t) { return stf === "all" || (t.status || "visited") === stf; })
     .filter(function(t) { return !q || (t.title + " " + t.city + " " + t.country + " " + t.startDate + " " + t.notes).toLowerCase().indexOf(q) >= 0; })
     .sort(function(a, b) { return (b.startDate || "").localeCompare(a.startDate || ""); });
 
@@ -3421,7 +3444,9 @@ function openGroupSettlement(groupId) {
   if (!g) return;
   var gTrips = getGroupTrips(g);
   var combined = [];
+  var gParts = [];
   gTrips.forEach(function(t) {
+    (t.participants || []).forEach(function(p) { if (gParts.indexOf(p) === -1) gParts.push(p); });
     (t.expenses || []).forEach(function(ex) {
       combined.push({
         desc: "[" + (t.city || t.title || "Reise") + "] " + (ex.desc || "Ausgabe"),
@@ -3442,7 +3467,7 @@ function openGroupSettlement(groupId) {
     return;
   }
 
-  var res = computeSettlement(combined);
+  var res = computeSettlement(combined, gParts);
   var kpiHtml =
     '<div class="settle-kpi">' +
       '<div class="settle-kpi-box"><div class="settle-kpi-lbl">Gesamtausgaben</div><div class="settle-kpi-val">' + fmtEur(res.total) + '</div></div>' +
@@ -3463,8 +3488,11 @@ function openGroupSettlement(groupId) {
     transfersHtml = '<div class="settle-transfers">' +
       '<div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sage);">So ist alles wieder gleich</div>' +
       res.transfers.map(function(tr) {
-        return '<div class="settle-transfer-row">' +
-          '<span><strong>' + esc(tr.from) + '</strong> → <strong>' + esc(tr.to) + '</strong></span>' +
+        var tk = (tr.from + "->" + tr.to + ":" + tr.amount.toFixed(2)).toLowerCase();
+        var isDone = Array.isArray(g.settledTransfers) && g.settledTransfers.indexOf(tk) >= 0;
+        return '<div class="settle-transfer-row ' + (isDone ? "settled" : "") + '">' +
+          '<label class="settle-transfer-check"><input type="checkbox" ' + (isDone ? "checked" : "") + ' onchange="toggleSettledTransfer(\'group\',\'' + g.id + '\',\'' + esc(tk).replace(/'/g, "\\'") + '\')">' +
+          '<span><strong>' + esc(tr.from) + '</strong> → <strong>' + esc(tr.to) + '</strong></span></label>' +
           '<span class="settle-transfer-amt">' + fmtEur(tr.amount) + '</span>' +
         '</div>';
       }).join("") +
@@ -3844,12 +3872,22 @@ function handlePhotos(e) {
   e.target.value = "";
 }
 
+function deleteTempPhoto(i) {
+  if (i < 0 || i >= tempPhotos.length) return;
+  var removed = tempPhotos.splice(i, 1)[0];
+  renderPhotoPreviews();
+  toast("Foto entfernt", "Rückgängig", function() {
+    tempPhotos.splice(i, 0, removed);
+    renderPhotoPreviews();
+    toast("Foto wiederhergestellt");
+  });
+}
 function renderPhotoPreviews() {
   document.getElementById("f-photos-preview").innerHTML = tempPhotos.map(function(p, i) {
     var isCover = (i === 0);
     return '<div class="photo-item"><img src="' + p.src + '">' +
       '<button type="button" class="photo-cover-btn' + (isCover ? ' is-cover' : '') + '" title="' + (isCover ? 'Aktuelles Anzeigebild' : 'Als Anzeigebild festlegen') + '" onclick="setTempPhotoAsCover(' + i + ')">' + (isCover ? '★' : '☆') + '</button>' +
-      '<button type="button" class="photo-del" onclick="tempPhotos.splice(' + i + ',1);renderPhotoPreviews()">×</button>' +
+      '<button type="button" class="photo-del" onclick="deleteTempPhoto(' + i + ')">×</button>' +
       '<input value="' + esc(p.caption) + '" placeholder="Bildunterschrift…" oninput="tempPhotos[' + i + '].caption=this.value"></div>';
   }).join("");
 }
@@ -4125,10 +4163,21 @@ function openDetail(id) {
     '<button class="close-btn" onclick="closeModal(\'detail-modal\')">×</button></div>' +
     (t.notes ? '<p style="font-size:14px;line-height:1.5;margin-bottom:8px;">' + esc(t.notes) + '</p>' : '') +
     photosHtml + qaHtml + renderTripPackingHtml(t) + renderTripExpensesHtml(t) +
-    '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">' +
-    '<button class="btn btn-danger btn-sm" onclick="deleteTrip(\'' + t.id + '\')">Löschen</button>' +
-    '<div style="display:flex;gap:8px;"><button class="btn btn-soft btn-sm" onclick="openPostcard(\'' + t.id + '\')">💌 Postkarte</button><button class="btn btn-sage btn-sm" onclick="closeModal(\'detail-modal\');openSlideshow(\'' + t.id + '\')">▶ Slideshow</button><button class="btn btn-soft btn-sm" onclick="closeModal(\'detail-modal\');focusTrip(\'' + t.id + '\')">Auf Karte</button>' +
-    '<button class="btn btn-primary btn-sm" onclick="editTrip(\'' + t.id + '\')">Bearbeiten</button></div></div>';
+    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '<button class="btn btn-sage btn-sm" onclick="closeModal(\'detail-modal\');openSlideshow(\'' + t.id + '\')">▶ Slideshow</button>' +
+      '<button class="btn btn-soft btn-sm" onclick="closeModal(\'detail-modal\');focusTrip(\'' + t.id + '\')">Auf Karte</button>' +
+    '</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;">' +
+      '<button class="btn btn-primary btn-sm" onclick="editTrip(\'' + t.id + '\')">Bearbeiten</button>' +
+      '<div class="detail-more-wrap">' +
+        '<button type="button" class="btn btn-soft btn-sm" onclick="event.stopPropagation();document.getElementById(\'detail-more-menu\').classList.toggle(\'open\')" aria-label="Weitere Aktionen">⋯</button>' +
+        '<div id="detail-more-menu" class="detail-more-menu">' +
+          '<button type="button" class="btn btn-soft btn-sm" onclick="openPostcard(\'' + t.id + '\');document.getElementById(\'detail-more-menu\').classList.remove(\'open\')">💌 Postkarte</button>' +
+          '<button type="button" class="btn btn-danger btn-sm" onclick="deleteTrip(\'' + t.id + '\')">🗑 Reise löschen</button>' +
+        '</div>' +
+      '</div>' +
+    '</div></div>';
   document.getElementById("detail-modal").classList.add("open");
 }
 var _quickUploadTripId = null;
@@ -4401,6 +4450,7 @@ function renderProfile() {
   pill.style.color = navigator.onLine ? "var(--sage)" : "var(--muted)";
   var badge = document.getElementById("sync-badge");
   if (badge) badge.textContent = navigator.onLine ? "Lokal · Online" : "Offline gespeichert";
+  var spChk = document.getElementById("pref-splash"); if (spChk) spChk.checked = prefs.showSplash !== false;
   var hbInp = document.getElementById("hb-city");
   var hbDesc = document.getElementById("homebase-desc");
   if (hbInp && prefs.homebase && prefs.homebase.city) hbInp.value = prefs.homebase.city;
@@ -4417,6 +4467,7 @@ function renderProfile() {
     }
   }
 }
+function toggleSplashPref(val) { prefs.showSplash = !!val; savePrefs(); toast(val ? "Start-Animation aktiviert" : "Start-Animation deaktiviert"); }
 function saveHomebase() {
   var inp = document.getElementById("hb-city");
   var q = (inp && inp.value || "").trim();
@@ -4785,13 +4836,20 @@ function renderTripStats() {
   var sorted = data.trips.slice().filter(function(t) { return !isNaN(Number(t.lat)) && !isNaN(Number(t.lng)); })
     .sort(function(a, b) { return (a.startDate || "").localeCompare(b.startDate || ""); });
 
+  var hbForDist = prefs.homebase;
   var totalKm = 0;
-  for (var i = 0; i < sorted.length - 1; i++) {
-    totalKm += haversineKm(Number(sorted[i].lat), Number(sorted[i].lng), Number(sorted[i + 1].lat), Number(sorted[i + 1].lng));
+  if (hbForDist && !isNaN(Number(hbForDist.lat)) && !isNaN(Number(hbForDist.lng))) {
+    sorted.forEach(function(t) {
+      totalKm += 2 * haversineKm(Number(hbForDist.lat), Number(hbForDist.lng), Number(t.lat), Number(t.lng));
+    });
+  } else {
+    for (var i = 0; i < sorted.length - 1; i++) {
+      totalKm += haversineKm(Number(sorted[i].lat), Number(sorted[i].lng), Number(sorted[i + 1].lat), Number(sorted[i + 1].lng));
+    }
   }
   totalKm = Math.round(totalKm);
   dEl.textContent = totalKm.toLocaleString("de-DE") + " km";
-  document.getElementById("s-earth").textContent = Math.round((totalKm / 40075) * 100) + " % um die Erde (40.075 km)";
+  document.getElementById("s-earth").textContent = Math.round((totalKm / 40075) * 100) + " % um die Erde" + (hbForDist && hbForDist.city ? (" · Hin & Rück ab " + hbForDist.city) : " (40.075 km)");
 
   var hb = prefs.homebase;
   var baseLat = (hb && !isNaN(Number(hb.lat))) ? Number(hb.lat) : (sorted.length ? Number(sorted[0].lat) : 48.1351);
@@ -4897,7 +4955,7 @@ function renderTripExpensesHtml(t) {
   }
   var itemsHtml = list.map(function(ex, i) {
     return '<div class="exp-item">' +
-      '<div><strong>' + esc(ex.desc) + '</strong><div style="font-size:11px;color:var(--muted);">Bezahlt von ' + esc(ex.paidBy || "Ich") + '</div></div>' +
+      '<div><strong>' + esc(ex.desc) + '</strong><div style="font-size:11px;color:var(--muted);">Bezahlt von ' + esc(ex.paidBy || "Ich") + (ex.origCurrency && ex.origCurrency !== "EUR" ? (' · ' + Number(ex.origAmount || 0).toFixed(2) + ' ' + esc(ex.origCurrency) + ' (Kurs ' + ex.rate + ')') : '') + '</div></div>' +
       '<div style="display:flex;align-items:center;gap:8px;"><strong>' + Number(ex.amount || 0).toFixed(2) + ' €</strong>' +
       '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;font-size:11px;" onclick="delExpense(\'' + t.id + '\',' + i + ')">×</button></div></div>';
   }).join("");
@@ -4917,8 +4975,12 @@ function renderTripExpensesHtml(t) {
     '</div>' +
     '<form onsubmit="addExpense(event,\'' + t.id + '\')" class="exp-form">' +
       '<input id="ex-desc-' + t.id + '" class="input exp-full" required placeholder="Wofür? (z. B. Hotel, Essen)">' +
-      '<input id="ex-amt-' + t.id + '" type="number" step="0.01" min="0" class="input" required placeholder="Betrag (€)">' +
-      '<input id="ex-by-' + t.id + '" class="input" placeholder="Bezahlt von" value="Ich">' +
+      '<input id="ex-amt-' + t.id + '" type="number" step="0.01" min="0" class="input" required placeholder="Betrag">' +
+      '<select id="ex-cur-' + t.id + '" class="select" onchange="var r=document.getElementById(\'ex-rate-' + t.id + '\');r.style.display=this.value===\'EUR\'?\'none\':\'block\';if(this.value===\'EUR\')r.value=\'1\';">' +
+        '<option value="EUR">EUR (€)</option><option value="HUF">HUF (Forint)</option><option value="CZK">CZK (Kronen)</option><option value="CHF">CHF</option><option value="GBP">GBP (£)</option><option value="USD">USD ($)</option><option value="JPY">JPY (¥)</option>' +
+      '</select>' +
+      '<input id="ex-rate-' + t.id + '" type="number" step="any" min="0" class="input exp-full" style="display:none;" placeholder="Wechselkurs in € (z. B. 0.0025 für HUF, 0.04 für CZK)">' +
+      '<input id="ex-by-' + t.id + '" class="input exp-full" placeholder="Bezahlt von" value="Ich">' +
       '<button type="submit" class="btn btn-primary btn-sm">＋ Ausgabe hinzufügen</button>' +
     '</form></div>';
 }
@@ -4935,10 +4997,16 @@ function addExpense(e, tripId) {
   if (!t) return;
   if (!Array.isArray(t.expenses)) t.expenses = [];
   var desc = document.getElementById("ex-desc-" + tripId).value.trim();
-  var amt = Number(document.getElementById("ex-amt-" + tripId).value);
+  var origAmt = Number(document.getElementById("ex-amt-" + tripId).value);
+  var curEl = document.getElementById("ex-cur-" + tripId);
+  var rateEl = document.getElementById("ex-rate-" + tripId);
+  var cur = curEl ? curEl.value : "EUR";
+  var rate = (cur === "EUR") ? 1 : Number(rateEl && rateEl.value);
+  if (cur !== "EUR" && (!rate || isNaN(rate) || rate <= 0)) { toast("Bitte Wechselkurs zu EUR eingeben"); return; }
+  var amtEur = origAmt * rate;
   var paidBy = document.getElementById("ex-by-" + tripId).value.trim() || "Ich";
-  if (!desc || isNaN(amt)) return;
-  t.expenses.push({ desc: desc, amount: amt, paidBy: paidBy });
+  if (!desc || isNaN(origAmt)) return;
+  t.expenses.push({ desc: desc, amount: amtEur, paidBy: paidBy, origAmount: origAmt, origCurrency: cur, rate: rate });
   saveData(); openDetail(tripId);
 }
 function delExpense(tripId, idx) {
@@ -5047,8 +5115,11 @@ function openSettlement(tripId) {
     transfersHtml = '<div class="settle-transfers">' +
       '<div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sage);">So ist alles wieder gleich</div>' +
       res.transfers.map(function(tr) {
-        return '<div class="settle-transfer-row">' +
-          '<span><strong>' + esc(tr.from) + '</strong> → <strong>' + esc(tr.to) + '</strong></span>' +
+        var tk = (tr.from + "->" + tr.to + ":" + tr.amount.toFixed(2)).toLowerCase();
+        var isDone = Array.isArray(t.settledTransfers) && t.settledTransfers.indexOf(tk) >= 0;
+        return '<div class="settle-transfer-row ' + (isDone ? "settled" : "") + '">' +
+          '<label class="settle-transfer-check"><input type="checkbox" ' + (isDone ? "checked" : "") + ' onchange="toggleSettledTransfer(\'trip\',\'' + t.id + '\',\'' + esc(tk).replace(/'/g, "\\'") + '\')">' +
+          '<span><strong>' + esc(tr.from) + '</strong> → <strong>' + esc(tr.to) + '</strong></span></label>' +
           '<span class="settle-transfer-amt">' + fmtEur(tr.amount) + '</span>' +
         '</div>';
       }).join("") +
@@ -5097,6 +5168,19 @@ function openSettlement(tripId) {
   document.getElementById("settle-modal").classList.add("open");
 }
 
+function toggleSettledTransfer(kind, targetId, key) {
+  var obj = kind === "group"
+    ? (data.groups || []).find(function(x) { return x.id === targetId; })
+    : data.trips.find(function(x) { return x.id === targetId; });
+  if (!obj) return;
+  if (!Array.isArray(obj.settledTransfers)) obj.settledTransfers = [];
+  var idx = obj.settledTransfers.indexOf(key);
+  if (idx >= 0) obj.settledTransfers.splice(idx, 1);
+  else obj.settledTransfers.push(key);
+  saveData();
+  if (kind === "group") openGroupSettlement(targetId);
+  else openSettlement(targetId);
+}
 function copySettlementText() {
   if (!_lastSettleText) { toast("Keine Abrechnung zum Kopieren"); return; }
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -5211,7 +5295,6 @@ function renderAllUI() {
   renderCategories();
   populateYearsAndCountries();
   renderOnThisDay();
-  renderMapList();
   renderAllTrips();
   renderBucket();
   renderProfile();
@@ -5227,7 +5310,7 @@ document.addEventListener("DOMContentLoaded", function() {
   bindCanvasEvents();
   renderAllUI();
   loadWorldTopology("110m");
-  setTimeout(hideSplash, 700);
+  if (prefs.showSplash === false) hideSplash(); else setTimeout(hideSplash, 700);
   document.addEventListener("keydown", function(e) {
     if (e.key !== "Escape") return;
     ["postcard-modal", "settle-modal", "group-modal", "cat-modal", "album-modal", "wrapped-modal", "country-modal", "detail-modal", "trip-modal"].forEach(function(id) {
